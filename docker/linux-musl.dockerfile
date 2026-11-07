@@ -28,6 +28,7 @@ RUN apk add --update --virtual .gserver-build-dependencies \
         openssl-dev \
         openssl-libs-static \
         python3 \
+        dotnet10-sdk \
     && git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
     && cd $VCPKG_ROOT \
     && git checkout 1600ce2ba1b6b621bfc5a31a785c4963b817a1c7 \

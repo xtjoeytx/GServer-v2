@@ -9,8 +9,11 @@ USER 0
 ENV VCPKG_ROOT=/tmp/gserver/vcpkg
 ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 ENV VCPKG_DISABLE_METRICS=1
-RUN apt update \
-    && apt install -y libssl-dev libzstd-dev cmake git ninja-build openjdk-21-jre gcc g++ \
+RUN wget https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb -O packages-microsoft-prod.deb \
+    && sudo dpkg -i packages-microsoft-prod.deb \
+    && rm packages-microsoft-prod.deb \
+    && apt update \
+    && apt install -y libssl-dev libzstd-dev cmake git ninja-build openjdk-21-jre gcc g++ dotnet-sdk-10.0 \
     && git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
 	&& cd $VCPKG_ROOT \
 	&& sh bootstrap-vcpkg.sh -disableMetrics
