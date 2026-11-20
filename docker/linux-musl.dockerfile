@@ -10,6 +10,8 @@ ENV VCPKG_ROOT=/tmp/gserver/vcpkg
 ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 ENV VCPKG_DISABLE_METRICS=1
 RUN apk add --update --virtual .gserver-build-dependencies \
+        --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main \
+        --repository=https://dl-cdn.alpinelinux.org/alpine/edge/community \
         cmake \
         gcc \
         g++ \
