@@ -408,9 +408,9 @@ bool ServerList::connectServer()
 	// Set the ping time so we start pings 60 seconds from now.
 	m_lastPingTime = m_server->getFrameStartTimeHighPrecision();
 
-	// If we have an NPC-Server, issue the serverlistconnect event.
+	// If we have an NPC-Server, issue the serverlisterconnect event.
 	if (m_server->hasNPCServer())
-		m_server->getNPCServer()->addEventToControlNPC(ScriptEventType::SERVERLISTCONNECT, source::FromServer());
+		m_server->getNPCServer()->addEventToControlNPC(ScriptEventType::SERVERLISTERCONNECT, source::FromServer());
 
 	// Return Connection-Status
 	return getConnected();

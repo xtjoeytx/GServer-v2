@@ -44,7 +44,7 @@ Reference: [GS1 Events](scripting-gs1-events.md)
       playertouchsother
       pm
       rcchat
-      serverlistconnect
+      serverlisterconnect
       timeout
       triggeraction events
       updategani

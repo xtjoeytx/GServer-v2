@@ -333,7 +333,7 @@ Triggers whenever an RC player sends an RC chat message starting with `/npc`.
 The chat message is ran through [tokenize](scripting-gs1-commands.md#tokenize) and [#p(index)](scripting-gs1-messagecodes.md#p) parameters are created.
 
 ---
-## serverlistconnect
+## serverlisterconnect
 
 > introduced: -<br>
 scope: 💻 server<br>
