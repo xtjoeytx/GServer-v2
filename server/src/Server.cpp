@@ -1629,36 +1629,55 @@ bool Server::deleteNPC(const std::shared_ptr<NPC>& npc, const bool eraseFromLeve
 	m_npcList.erase(npc->id);
 	m_npcIdGenerator.freeId(npc->id);
 
-	if (const auto level = npc->getLevel(); level)
+	const std::string levelName = npc->getLevelName();
+	const auto lastLevelChange = npc->modTime[PROPID(NPCProp::LEVEL)];
+	StaticLevelDataPtr levelData = nullptr;
+
+	// Get the static level data so we can determine who needs to get the delete message.
+	const auto level = npc->getLevel();
+	if (level != nullptr)
 	{
 		// Get the sub-level the NPC is on.
-		auto [subLevel, levelData] = level->getSubLevelAndStaticDataAtPosition(MapPosition{npc->character.mapX, npc->character.mapY});
+		// ReSharper disable once CppUseStructuredBinding
+		const auto subAndStaticLevel = level->getSubLevelAndStaticDataAtPosition(MapPosition{npc->character.mapX, npc->character.mapY});
+		levelData = subAndStaticLevel.second;
 
 		// Remove the NPC from the level
 		if (eraseFromLevel)
 			level->removeNPC(npc);
-
-		// Tell the clients to delete the NPC.
-		const std::string levelName = npc->getLevelName();
-
-		const auto lastLevelChange = npc->modTime[PROPID(NPCProp::LEVEL)];
-		for (auto& p : m_playerList | std::views::values)
+	}
+	// The level doesn't exist, so see if we can find the static data in our caches.
+	else
+	{
+		if (levelName.ends_with(".gmap"))
 		{
-			std::optional<clock::time_point> lastEntered = std::nullopt;
-			auto playerClient = std::dynamic_pointer_cast<PlayerClient>(p);
-			if (playerClient != nullptr)
-				lastEntered = playerClient->getLevelLastEnteredTime(levelData.get());
+			if (const auto map = findMap(levelName); map != nullptr)
+				levelData = map->getLevelDataAt(npc->character.mapX, npc->character.mapY);
+		}
+		if (levelData == nullptr)
+		{
+			if (const auto it = m_cachedLevelDataList.find(levelName); it != m_cachedLevelDataList.end())
+				levelData = it->second;
+		}
+	}
 
-			if (playerClient != nullptr && (!lastEntered.has_value() || lastEntered.value() >= lastLevelChange || playerClient->getLevel() == level))
-			{
-				if (playerClient->getLevelName() != levelName)
-					p->sendPacket(CString() >> (char)PLO_NPCDEL2 >> (char)levelName.length() << levelName >> (int)npc->id);
-				else p->sendPacket(CString() >> (char)PLO_NPCDEL >> (int)npc->id);
-			}
-			else if (p->isNC())
-			{
-				p->sendPacket(CString() >> (char)PLO_NC_NPCDELETE >> (int)npc->id);
-			}
+	// Tell the clients to delete the NPC.
+	for (auto& p : m_playerList | std::views::values)
+	{
+		std::optional<clock::time_point> lastEntered = std::nullopt;
+		auto playerClient = std::dynamic_pointer_cast<PlayerClient>(p);
+		if (playerClient != nullptr && levelData != nullptr)
+			lastEntered = playerClient->getLevelLastEnteredTime(levelData.get());
+
+		if (playerClient != nullptr && (!lastEntered.has_value() || lastEntered.value() >= lastLevelChange || level == nullptr || playerClient->getLevel() == level))
+		{
+			if (playerClient->getLevelName() != levelName)
+				p->sendPacket(CString() >> (char)PLO_NPCDEL2 >> (char)levelName.length() << levelName >> (int)npc->id);
+			else p->sendPacket(CString() >> (char)PLO_NPCDEL >> (int)npc->id);
+		}
+		else if (p->isNC())
+		{
+			p->sendPacket(CString() >> (char)PLO_NC_NPCDELETE >> (int)npc->id);
 		}
 	}
 
