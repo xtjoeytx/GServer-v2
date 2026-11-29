@@ -101,13 +101,14 @@ allowedglobalguilds =
 # AP system settings.
 # If apsystem is set to true, it activates some restrictions regarding hearts for low AP players.
 # For the aptime# options, the values are the time in seconds it takes to recharge one point of AP for the given range.
-#   aptime4 is used for AP values between 80 and 100.  aptime 3 for 60 through 80.  And so on until 0 is between 0 and 20.
+#   aptime0 is 0-19, 1 is 20-39, 2 is 40-59, 3 is 60-79, 4 is 80-99, 5 is from 99 to 100.
 apsystem = true
 aptime0 = 30
 aptime1 = 90
 aptime2 = 300
 aptime3 = 600
 aptime4 = 1200
+aptime5 = 1200
 
 # Defines limits to hearts, swords, and shields.
 heartlimit = 3

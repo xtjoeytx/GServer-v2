@@ -258,8 +258,10 @@ bool PlayerClient::doTimedEvents()
 						account.apCounter = m_server->cached.apSystemThresholdSeconds[2].getValue();
 					else if (account.character.ap < 80)
 						account.apCounter = m_server->cached.apSystemThresholdSeconds[3].getValue();
-					else
+					else if (account.character.ap < 99)
 						account.apCounter = m_server->cached.apSystemThresholdSeconds[4].getValue();
+					else
+						account.apCounter = m_server->cached.apSystemThresholdSeconds[5].getValue();
 				}
 			}
 		}
