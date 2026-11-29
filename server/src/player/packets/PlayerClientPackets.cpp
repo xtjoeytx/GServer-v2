@@ -417,9 +417,6 @@ HandlePacketResult PlayerClient::msgPLI_CLAIMPKER(CString& pPacket)
 	if (killer == nullptr || killer.get() == this)
 		return HandlePacketResult::Handled;
 
-	// Mark the player as a killer for this session.
-	killer->account.variables.add(GameVariable{.name = "playerkiller", .value = GameValue{true}, .lifetime = variables::Lifetime::NORMAL});
-
 	// Sparring zone rating code.
 	// Uses the glicko rating system.
 	const auto level = getLevel();
@@ -470,8 +467,15 @@ HandlePacketResult PlayerClient::msgPLI_CLAIMPKER(CString& pPacket)
 	}
 	else
 	{
+		// Mark the killer as a killer for this session.
+		killer->account.variables.add(GameVariable{.name = "playerkiller", .value = GameValue{true}, .lifetime = variables::Lifetime::NORMAL});
+
 		// Give a kill to the player who killed me.
 		++killer->account.kills;
+
+		// Queue up a scripting event.
+		if (m_server->hasNPCServer())
+			m_server->getNPCServer()->addEventToControlNPC(ScriptEventType::PLAYERKILLED, source::FromServer(), "empty"s, source::FromPlayer(m_id), source::FromPlayer(killer->getId()));
 
 		// Now, adjust their AP if allowed.
 		if (m_server->cached.enableAPSystem.getValue())

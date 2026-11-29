@@ -30,22 +30,45 @@ static bool hasEvent(const ScriptEventType check, const ScriptEventType& eventTy
 	return check == eventType || (additionalEventTypes != nullptr && std::ranges::contains(*additionalEventTypes, check));
 }
 
-void setEventFlags(const ScriptEventType event, std::vector<ScriptEventType>* additionalEventTypes, GameVariableStore& variableStore)
+void setEventFlags(ScriptEvent& event, std::vector<ScriptEventType>* additionalEventTypes, GameVariableStore& variableStore)
 {
 	// Set all our built-in event flags.
 	for (auto& [eventType, flagName] : eventFlagMap)
-		variableStore.add(flagName, hasEvent(eventType, event, additionalEventTypes));
+		variableStore.add(flagName, hasEvent(eventType, event.type, additionalEventTypes));
 
 	// Valid alternates.
-	variableStore.add("playerhurted", hasEvent(ScriptEventType::PLAYERHURT, event, additionalEventTypes));
-	variableStore.add("wasshooted", hasEvent(ScriptEventType::WASSHOT, event, additionalEventTypes));
+	variableStore.add("playerhurted", hasEvent(ScriptEventType::PLAYERHURT, event.type, additionalEventTypes));
+	variableStore.add("wasshooted", hasEvent(ScriptEventType::WASSHOT, event.type, additionalEventTypes));
 
 	// Non-standard alternatives.
 	const auto npcserver = BabyDI::Get<Server>()->getNPCServer();
 	if (const auto gs1 = std::dynamic_pointer_cast<ScriptEngineGS1>(npcserver->gs1.lock()); gs1 != nullptr && gs1->config.fixSpelling.getValue() == true)
 	{
-		variableStore.add("playertouchesme", hasEvent(ScriptEventType::PLAYERTOUCHSME, event, additionalEventTypes));
-		variableStore.add("playertouchesother", hasEvent(ScriptEventType::PLAYERTOUCHSOTHER, event, additionalEventTypes));
+		variableStore.add("playertouchesme", hasEvent(ScriptEventType::PLAYERTOUCHSME, event.type, additionalEventTypes));
+		variableStore.add("playertouchesother", hasEvent(ScriptEventType::PLAYERTOUCHSOTHER, event.type, additionalEventTypes));
+	}
+
+	// Fix up any arguments that link to a player or NPC object.
+	// Convert the objects to strings based on the object name.
+	const auto server = BabyDI::Get<Server>();
+	for (size_t i = 0; i < event.args.size(); ++i)
+	{
+		auto& argument = event.args[i];
+		if (const auto scriptObject = std::any_cast<ScriptObject>(&argument); scriptObject != nullptr)
+		{
+			// ReSharper disable once CppTooWideScopeInitStatement
+			const auto& [id, type] = *scriptObject;
+			if (type == ScriptObjectType::PLAYER)
+			{
+				if (const auto player = server->getPlayer(id); player != nullptr && !player->account.name.empty())
+					event.args[i] = std::make_any<std::string>(player->account.name);
+			}
+			else if (type == ScriptObjectType::NPC)
+			{
+				if (const auto npc = server->getNPC(id); npc != nullptr && !npc->name.empty())
+					event.args[i] = std::make_any<std::string>(npc->name);
+			}
+		}
 	}
 }
 

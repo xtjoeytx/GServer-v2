@@ -99,6 +99,7 @@ enum class ScriptEventType : uint8_t
 	PLAYERCHATS,
 	PLAYERHURT,
 	PLAYERDIES,
+	PLAYERKILLED,	// victim, killer
 	COMPUSDIED,
 	NPCWARPED,
 	EXPLODED,

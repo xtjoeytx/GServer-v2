@@ -11,7 +11,7 @@ namespace preagonal::gs1
 {
 ///////////////////////////////////////////////////////////////////////////////
 
-void setEventFlags(ScriptEventType event, std::vector<ScriptEventType>* additionalEventTypes, GameVariableStore& variableStore);
+void setEventFlags(ScriptEvent& event, std::vector<ScriptEventType>* additionalEventTypes, GameVariableStore& variableStore);
 void setTriggerActionAndCustomEventFlags(ScriptEvent& event, GameVariableStore& variableStore);
 void setPlayerFlags(GameVariableStore& variableStore, const NPCPtr& npc, const PlayerPtr& player);
 void setNPCFlags(const ScriptEvent& event, GameVariableStore& variableStore, const NPCPtr& npc);

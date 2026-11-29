@@ -344,7 +344,7 @@ bool ScriptEngineGS1::prepare(GS1ScriptWrapper& wrapper, ScriptEvent& event, std
 
 	// Set events.
 	setTriggerActionAndCustomEventFlags(event, wrapper.visitor->flagStore);
-	setEventFlags(event.type, additionalEventTypes, wrapper.visitor->flagStore);
+	setEventFlags(event, additionalEventTypes, wrapper.visitor->flagStore);
 
 	// Set flags.
 	setPlayerFlags(wrapper.variables, npc, player);

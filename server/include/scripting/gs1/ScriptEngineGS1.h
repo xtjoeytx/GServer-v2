@@ -89,6 +89,7 @@ inline static const std::unordered_map<ScriptEventType, std::string_view> eventF
 	{ScriptEventType::PLAYERCHATS, "playerchats"},
 	{ScriptEventType::PLAYERHURT, "playerhurt"},
 	{ScriptEventType::PLAYERDIES, "playerdies"},
+	{ScriptEventType::PLAYERKILLED, "playerkilled"},
 	{ScriptEventType::COMPUSDIED, "compusdied"},
 	{ScriptEventType::NPCWARPED, "npcwarped"},
 	{ScriptEventType::EXPLODED, "exploded"},
