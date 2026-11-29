@@ -177,6 +177,8 @@ public:
 	const std::string& getServerName() const { return m_serverName; }
 	const std::string& getPlatform() const { return account.platform; }
 	[[a::inline]] std::string_view getLanguage() const;
+	[[a::inline]] bool usingScriptedProfile() const noexcept;
+	[[a::inline]] const std::string& getProfileCaller() const noexcept;
 	std::optional<int64_t> getDeviceId() const { return m_deviceId; }
 	NPCID getCarryNPC() const { return m_carryNPC; }
 	NPCID getAttachedNPC() const { return m_attachNPC; }
@@ -493,6 +495,9 @@ protected:
 	std::optional<int64_t> m_deviceId = std::nullopt;
 	std::array<std::optional<clock::time_point>, PLAYERPROP_COUNT> m_savedModTime;
 
+	bool m_usingScriptedProfile = false;
+	std::string m_profileCaller;
+
 	uint8_t m_horseBombCount = 0;
 	uint8_t m_carrySprite = 0xFF;
 	PlayerListCategory m_playerListCategory = PlayerListCategory::PLAYERLIST;
@@ -682,6 +687,16 @@ inline bool Player::removeChatChannel(const std::string& channel)
 inline std::string_view Player::getLanguage() const
 {
 	return account.language;
+}
+
+inline bool Player::usingScriptedProfile() const noexcept
+{
+	return m_usingScriptedProfile;
+}
+
+inline const std::string& Player::getProfileCaller() const noexcept
+{
+	return m_profileCaller;
 }
 
 //----------------------------

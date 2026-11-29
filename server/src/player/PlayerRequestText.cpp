@@ -18,11 +18,16 @@ namespace preagonal
 HandlePacketResult Player::msgPLI_REQUESTTEXT(CString& pPacket)
 {
 	const CString packet = pPacket.readString("");
-	CString data = packet.guntokenize();
+	if (packet.isEmpty())
+		return HandlePacketResult::Handled;
 
-	const CString weapon = data.readString("\n");
-	const CString type = data.readString("\n");
-	const CString option = data.readString("\n");
+	const auto split = string::fromCSV(packet.toStringView());
+	if (split.size() < 3)
+		return HandlePacketResult::Handled;
+
+	std::string_view weapon = split[0];
+	std::string_view type = split[1];
+	const std::string_view option = split[2];
 
 	auto& list = m_server->getServerList();
 	if (type == "lister")
@@ -30,8 +35,8 @@ HandlePacketResult Player::msgPLI_REQUESTTEXT(CString& pPacket)
 		if (option == "simplelist")
 		{
 			const auto output = string::toCSVFromPack(
-				weapon.toStringView(),
-				type.toStringView(),
+				weapon,
+				type,
 				"simpleserverlist"sv
 			);
 			list.sendPacket(CString() >> (char)SVO_REQUESTLIST >> (short)m_id << output);
@@ -41,8 +46,8 @@ HandlePacketResult Player::msgPLI_REQUESTTEXT(CString& pPacket)
 		else if (option == "subscriptions")
 		{
 			const std::string output = string::toCSVFromPack(
-				weapon.toString(),
-				type.toString(),
+				std::string{weapon},
+				std::string{type},
 				"subscriptions"s,
 				string::toCSVFromPack("unlimited"sv, "Unlimited Subscription"sv, ""sv)
 			);
@@ -112,8 +117,8 @@ HandlePacketResult Player::msgPLI_REQUESTTEXT(CString& pPacket)
 
 			// The output elements.
 			const std::string output = string::toCSVFromPack(
-				weapon.toString(),
-				type.toString(),
+				std::string{weapon},
+				std::string{type},
 				"globalitems"s,
 				account.name,
 				string::toCSV(items)
@@ -134,17 +139,14 @@ HandlePacketResult Player::msgPLI_REQUESTTEXT(CString& pPacket)
 		addPMServer(option);
 	else if (type == "pmunmapserver")
 		remPMServer(option);
-	else if (type == "irc")
-	{
-	}
 	else if (type == "packageinfo")
 	{
-		if (const auto updatePackage = m_server->getPackageManager().findOrAddResource(option.text()))
+		if (const auto updatePackage = m_server->getPackageManager().findOrAddResource(option))
 		{
 			const auto packageArgs = string::toCSVFromPack(
-				weapon.toString(),
-				type.toString(),
-				option.toString(),
+				std::string{weapon},
+				std::string{type},
+				std::string{option},
 				string::to_string(updatePackage->getFileList().size()),
 				string::to_string(updatePackage->getPackageSize())
 			);
@@ -160,21 +162,24 @@ HandlePacketResult Player::msgPLI_REQUESTTEXT(CString& pPacket)
 HandlePacketResult Player::msgPLI_SENDTEXT(CString& pPacket)
 {
 	CString packet = pPacket.readString("");
-	CString data = packet.guntokenize();
-	const auto params = data.tokenize("\n");
+	const auto split = string::fromCSV(packet.toStringView());
+	if (split.size() < 2)
+		return HandlePacketResult::Handled;
 
-	const auto weapon = data.readString("\n");
-	const auto type = data.readString("\n");
-	const auto option = data.readString("\n");
-	const auto params2 = data.readString("").tokenize("\n");
+	const std::string_view weapon = split[0];
+	const std::string_view type = split[1];
+	std::string_view option;
+
+	if (split.size() > 2)
+		option = split[2];
 
 	auto& list = m_server->getServerList();
 
-	//if (weapon == "GraalEngine")
+	//if (weapon == "GraalEngine") // 0
 	{
-		if (type == "irc")
+		if (type == "irc") // 1
 		{
-			if (option == "login")
+			if (option == "login") // 2
 			{
 				// If client/rc sends "GraalEngine,irc,login,-" it should return all existing "IRC" channels as players.
 				// How should we handle that?
@@ -193,20 +198,20 @@ HandlePacketResult Player::msgPLI_SENDTEXT(CString& pPacket)
 					sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> (short)(16000 + 0) >> (char)PlayerProp::ACCOUNTNAME >> (char)channelAccount.length() << channelAccount >> (char)PlayerProp::NICKNAME >> (char)channelNick.length() << channelNick >> (char)PlayerProp::PLAYERLISTCATEGORY >> (char)PlayerListCategory::EXTERNAL);
 				}
 			}
-			else if (params.size() > 3)
+			else if (split.size() > 3)
 			{
 				if (option == "join")
 				{
-					const CString& channel = params[3];
+					const auto& channel = split[3];
 					CString sendMsg = "GraalEngine,irc,join,";
-					sendMsg << channel.gtokenize();
+					sendMsg << string::toCSV(channel);
 					list.sendTextForPlayer(shared_from_this(), sendMsg);
 				}
 				else if (option == "part")
 				{
-					const CString& channel = params[3];
+					const auto& channel = split[3];
 					CString sendMsg = "GraalEngine,irc,part,";
-					sendMsg << channel.gtokenize();
+					sendMsg << string::toCSV(channel);
 					list.sendTextForPlayer(shared_from_this(), sendMsg);
 				}
 				else if (option == "topic")
@@ -215,15 +220,15 @@ HandlePacketResult Player::msgPLI_SENDTEXT(CString& pPacket)
 					//CString channel = params[0];
 					//sendPacket(CString() >> (char)PLO_SERVERTEXT << "GraalEngine,irc,part," << channel);
 				}
-				else if (option == "privmsg" && params.size() > 4)
+				else if (option == "privmsg" && split.size() > 4)
 				{
-					const CString& channel = params[3];
-					const CString& msg = params[4];
+					std::string_view channel = split[3];
+					std::string_view msg = split[4];
 
 					if (channel == "IRCBot")
 					{
-						const auto params3 = msg.guntokenize().tokenize("\n");
-						if (params3[0] == "!getserverinfo")
+						const auto params3 = string::fromCSV(msg);
+						if (!params3.empty() && params3[0] == "!getserverinfo")
 						{
 							//list->sendPacket(CString() >> (char)SVO_REQUESTSVRINFO >> (short)id << weapon << ",irc,privmsg," << params3[1].gtokenize());
 							DEBUGPRINT("[ IN] [SVO_SERVERINFO] {},{}", string::toCSV(account.name), packet);
@@ -236,7 +241,7 @@ HandlePacketResult Player::msgPLI_SENDTEXT(CString& pPacket)
 					else
 					{
 						CString sendMsg = "GraalEngine,irc,privmsg,";
-						sendMsg << account.name << "," << channel.gtokenize() << "," << msg.gtokenize();
+						sendMsg << string::toCSVFromPack(std::string_view{account.name}, channel, msg);
 						list.handleText(sendMsg);
 						list.sendTextForPlayer(shared_from_this(), sendMsg);
 					}
@@ -247,14 +252,51 @@ HandlePacketResult Player::msgPLI_SENDTEXT(CString& pPacket)
 		{
 			if (option == "serverinfo")
 				list.sendPacket(CString() >> (char)SVO_REQUESTSVRINFO >> (short)m_id << packet);
-
-			if (!isGuest())
+			else if (option == "getprofile" && split.size() > 3)
 			{
-				if (option == "verifybuddies" || option == "addbuddy" || option == "deletebuddy")
-					list.sendTextForPlayer(shared_from_this(), packet);
-			}
+				m_usingScriptedProfile = true;
+				m_profileCaller = weapon;
 
-			if (isRC())
+				const auto& accountName = split[3];
+				list.sendPacket(CString() >> (char)SVO_GETPROF >> (short)m_id >> (char)PLI_PROFILEGET << accountName);
+			}
+			else if (option == "setprofile" && split.size() > 12)
+			{
+				if (const auto& accountName = split[3]; string::equalsi(accountName, account.name))
+				{
+					m_usingScriptedProfile = true;
+					m_profileCaller = weapon;
+
+					const std::string_view name = split[4];
+					const std::string_view age = split[5];
+					const std::string_view sex = split[6];
+					const std::string_view country = split[7];
+					const std::string_view messenger = split[8];
+					const std::string_view email = split[9];
+					const std::string_view url = split[10];
+					const std::string_view hangout = split[11];
+					const std::string_view quote = split[12];
+
+					// clang-format off
+					// Due to a bug in older gservers and serverlists, for compatibility, PLI_PROFILESET is included.
+					list.sendPacket(CString() >> (char)SVO_SETPROF >> (char)PLI_PROFILESET
+						>> (char)accountName.length() << accountName
+						>> (char)name.length() << name
+						>> (char)age.length() << age
+						>> (char)sex.length() << sex
+						>> (char)country.length() << country
+						>> (char)messenger.length() << messenger
+						>> (char)email.length() << email
+						>> (char)url.length() << url
+						>> (char)hangout.length() << hangout
+						>> (char)quote.length() << quote
+					);
+					// clang-format on
+				}
+			}
+			else if (!isGuest() && (option == "verifybuddies" || option == "addbuddy" || option == "deletebuddy"))
+				list.sendTextForPlayer(shared_from_this(), packet);
+			else if (isRC())
 			{
 				// TODO(RC3): Implement for RC3.
 				//	banhistory - each comma separated item per line, just text
@@ -262,10 +304,10 @@ HandlePacketResult Player::msgPLI_SENDTEXT(CString& pPacket)
 				//	localbans - each comma separated item per line, just text (each person banned)
 				//	ban - read below
 
-				if (option == "getban")
+				if (option == "getban" && split.size() > 3)
 				{
 					// Send param is computer id. Either 0, or the id. It is required though
-					sendPacket(CString() >> (char)PLO_SERVERTEXT << "GraalEngine,lister,ban," << params[0] << "," << "0");
+					sendPacket(CString() >> (char)PLO_SERVERTEXT << "GraalEngine,lister,ban," << split[3] << "," << "0");
 					//msgPLI_RC_PLAYERBANGET(params[0]);
 				}
 			}

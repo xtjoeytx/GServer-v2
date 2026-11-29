@@ -1190,6 +1190,72 @@ void Player::synchronizeWeapons(const std::vector<std::string>& weapons)
 
 ///////////////////////////////////////////////////////////////////////////////
 
+HandlePacketResult Player::msgWebSocketInit(CString& pPacket)
+{
+#if defined(WOLFSSL_ENABLED)
+	CString webSocketKeyHeader = "Sec-WebSocket-Key:";
+	if (pPacket.findi(webSocketKeyHeader) < 0)
+	{
+		// clang-format off
+		CString simpleHtml = CString()
+			<< "<html><head><title>" APP_VENDOR " " APP_NAME " v" APP_VERSION "</title></head><body><h1>Welcome to "
+			<< m_server->getSettings().get("name").value_or("")
+			<< "!</h1>"
+			<< m_server->getServerMessage().replaceAll("my server", m_server->getSettings().get("name").value_or("")).text()
+			<< "<p style=\"font-style: italic;font-weight: bold;\">Powered by " APP_VENDOR " " APP_NAME "<br/>Programmed by "
+			<< CString(APP_CREDITS) << "</p></body></html>";
+		CString webResponse = CString()
+			<< "HTTP/1.1 200 OK\r\nServer: " APP_VENDOR " " APP_NAME " v" APP_VERSION "\r\nContent-Length: "
+			<< CString(simpleHtml.length())
+			<< "\r\nContent-Type: text/html\r\n\r\n"
+			<< simpleHtml << "\r\n";
+		// clang-format on
+		unsigned int dsize = webResponse.length();
+		this->m_playerSock->sendData(webResponse.text(), &dsize);
+		return HandlePacketResult::Bubble;
+	}
+	this->m_playerSock->webSocket = true;
+	// Get the WebSocket handshake key
+	pPacket.setRead(pPacket.findi(webSocketKeyHeader));
+	CString webSocketKey = pPacket.readString("\r").subString(webSocketKeyHeader.length() + 1).trimI();
+
+	// Append GUID
+	webSocketKey << "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+	// Calculate sha1 has of key + GUID and base64 encode it for sending back
+	webSocketKey.sha1I().base64encodeI();
+	webSocketKeyHeader.clear();
+
+	// clang-format off
+	CString webSockHandshake = CString()
+		<< "HTTP/1.1 101 Switching Protocols\r\n"
+		<< "Upgrade: websocket\r\n"
+		<< "Connection: Upgrade\r\n"
+		<< "Sec-WebSocket-Protocol: binary\r\n"
+		<< "Sec-WebSocket-Accept: "
+		<< webSocketKey
+		<< "\r\n\r\n";
+	// clang-format on
+
+	unsigned int dsize = webSockHandshake.length();
+	this->m_playerSock->sendData(webSockHandshake.text(), &dsize);
+#endif
+	return HandlePacketResult::Bubble;
+}
+
+int Player::getVersionIDByVersion(const CString& versionInput) const
+{
+	if (isClient())
+		return getVersionID(versionInput);
+	if (isNC())
+		return getNCVersionID(versionInput);
+	if (isRC())
+		return getRCVersionID(versionInput);
+	return CLVER_UNKNOWN;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
 std::string Player::translate(const std::string_view key) const
 {
 	const auto translationManager = BabyDI::Get<ITranslationManager>();
@@ -1742,70 +1808,6 @@ HandlePacketResult Player::msgPLI_LOGIN(CString& pPacket)
 	return HandlePacketResult::Handled;
 }
 
-HandlePacketResult Player::msgWebSocketInit(CString& pPacket)
-{
-#if defined(WOLFSSL_ENABLED)
-	CString webSocketKeyHeader = "Sec-WebSocket-Key:";
-	if (pPacket.findi(webSocketKeyHeader) < 0)
-	{
-		// clang-format off
-		CString simpleHtml = CString()
-			<< "<html><head><title>" APP_VENDOR " " APP_NAME " v" APP_VERSION "</title></head><body><h1>Welcome to "
-			<< m_server->getSettings().get("name").value_or("")
-			<< "!</h1>"
-			<< m_server->getServerMessage().replaceAll("my server", m_server->getSettings().get("name").value_or("")).text()
-			<< "<p style=\"font-style: italic;font-weight: bold;\">Powered by " APP_VENDOR " " APP_NAME "<br/>Programmed by "
-			<< CString(APP_CREDITS) << "</p></body></html>";
-		CString webResponse = CString()
-			<< "HTTP/1.1 200 OK\r\nServer: " APP_VENDOR " " APP_NAME " v" APP_VERSION "\r\nContent-Length: "
-			<< CString(simpleHtml.length())
-			<< "\r\nContent-Type: text/html\r\n\r\n"
-			<< simpleHtml << "\r\n";
-		// clang-format on
-		unsigned int dsize = webResponse.length();
-		this->m_playerSock->sendData(webResponse.text(), &dsize);
-		return HandlePacketResult::Bubble;
-	}
-	this->m_playerSock->webSocket = true;
-	// Get the WebSocket handshake key
-	pPacket.setRead(pPacket.findi(webSocketKeyHeader));
-	CString webSocketKey = pPacket.readString("\r").subString(webSocketKeyHeader.length() + 1).trimI();
-
-	// Append GUID
-	webSocketKey << "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-
-	// Calculate sha1 has of key + GUID and base64 encode it for sending back
-	webSocketKey.sha1I().base64encodeI();
-	webSocketKeyHeader.clear();
-
-	// clang-format off
-	CString webSockHandshake = CString()
-		<< "HTTP/1.1 101 Switching Protocols\r\n"
-		<< "Upgrade: websocket\r\n"
-		<< "Connection: Upgrade\r\n"
-		<< "Sec-WebSocket-Protocol: binary\r\n"
-		<< "Sec-WebSocket-Accept: "
-		<< webSocketKey
-		<< "\r\n\r\n";
-	// clang-format on
-
-	unsigned int dsize = webSockHandshake.length();
-	this->m_playerSock->sendData(webSockHandshake.text(), &dsize);
-#endif
-	return HandlePacketResult::Bubble;
-}
-
-int Player::getVersionIDByVersion(const CString& versionInput) const
-{
-	if (isClient())
-		return getVersionID(versionInput);
-	if (isNC())
-		return getNCVersionID(versionInput);
-	if (isRC())
-		return getRCVersionID(versionInput);
-	return CLVER_UNKNOWN;
-}
-
 HandlePacketResult Player::msgPLI_PLAYERPROPS(CString& pPacket)
 {
 	setPropsFromPacket(pPacket, props::SetBy::CLIENT);
@@ -1939,6 +1941,8 @@ HandlePacketResult Player::msgPLI_PROCESSRUNNING(CString& pPacket)
 
 HandlePacketResult Player::msgPLI_PROFILEGET(CString& pPacket)
 {
+	m_usingScriptedProfile = false;
+
 	// Send the packet ID for backwards compatibility.
 	m_server->getServerList().sendPacket(CString() >> (char)SVO_GETPROF >> (short)m_id << pPacket);
 	return HandlePacketResult::Handled;
@@ -1948,6 +1952,8 @@ HandlePacketResult Player::msgPLI_PROFILESET(CString& pPacket)
 {
 	if (const CString acc = pPacket.readChars(pPacket.readGUChar()); acc != account.name)
 		return HandlePacketResult::Handled;
+
+	m_usingScriptedProfile = false;
 
 	// Old gserver would send the packet ID with pPacket so, for
 	// backwards compatibility, do that here.

@@ -38,6 +38,128 @@ namespace preagonal
 {
 ///////////////////////////////////////////////////////////////////////////////
 
+using defaultProfileType = std::tuple<std::string_view, std::string_view, std::string_view>;
+constexpr std::array<defaultProfileType, 8> defaultProfileVars {
+	std::make_tuple("playerkills"sv, "Kills:"sv, "kills"sv),
+	{"playerdeaths"sv, "Deaths:"sv, "deaths"sv},
+	{"playerfullhearts"sv, "Maxpower"sv, "maxpower"sv},
+	{"playerrating"sv, "Rating"sv, "rating"sv},
+	{"playerap"sv, "Alignment"sv, "alignment"sv},
+	{"playerrupees"sv, "Gralat"sv, "gelat"sv},
+	{"playerswordpower"sv, "Swordpower"sv, "swordpower"sv},
+	{"canspin"sv, "Spin"sv, "spin"sv},
+};
+
+static std::string collectProfileValue(const PlayerPtr& player, const std::string_view profileVar, const size_t variableIndex)
+{
+	if (player == nullptr || profileVar.empty())
+		return std::string{};
+
+	std::string_view caption{};
+	std::string_view value{};
+
+	// key=value
+	if (const auto sep = profileVar.find('='); sep != std::string::npos)
+	{
+		caption = string::trim(profileVar.substr(0, profileVar.find('=')));
+		value = string::trim(profileVar.substr(sep + 1));
+
+		// Send an empty space instead of nothing.
+		if (caption.empty())
+			caption = " "sv;
+	}
+	// value
+	else
+	{
+		value = string::trim(profileVar);
+
+		// Check for default variables.
+		size_t i = 0;
+		for (; i < defaultProfileVars.size(); ++i)
+		{
+			if (const auto& [defaultValue, defaultCaption, convertedCaption] = defaultProfileVars[i]; value == defaultValue)
+			{
+				// Default keys follow a pre-set order.
+				// If we've deviated from the order, start writing the converted caption.
+				caption = (i == variableIndex - 1) ? ""sv : convertedCaption;
+				break;
+			}
+		}
+
+		// Otherwise, use the variable name.
+		if (i >= 8 && caption.empty())
+			caption = value;
+	}
+
+	const auto collectValue = [&player](const std::string_view val) -> std::string
+	{
+		// Built-in values.
+		if (string::equalsi(val, "playerkills"sv))
+			return string::to_string(player->account.kills);
+		if (string::equalsi(val, "playerdeaths"sv))
+			return string::to_string(player->account.deaths);
+		if (string::equalsi(val, "playerfullhearts"sv))
+			return string::to_string(player->getProp<PlayerProp::FULLHEARTS>().value);
+		if (string::equalsi(val, "playerrating"sv))
+		{
+			const auto rating = player->getProp<PlayerProp::RATING>();
+			return std::format("{}/{}", static_cast<uint16_t>(rating.rating), static_cast<uint16_t>(rating.deviation));
+		}
+		if (string::equalsi(val, "playerap"sv))
+			return string::to_string(player->getProp<PlayerProp::ALIGNMENT>().value);
+		if (string::equalsi(val, "playerrupees"sv))
+			return string::to_string(player->getProp<PlayerProp::GRALATS2>().value);
+		if (string::equalsi(val, "playerswordpower"sv))
+			return string::to_string(player->getProp<PlayerProp::SWORDIMAGE>().power.value_or(1));
+		if (string::equalsi(val, "canspin"sv))
+			return (player->getProp<PlayerProp::STATUS>().value & PLSTATUS_HASSPIN) ? "true" : "false";
+		if (string::equalsi(val, "playerhearts"sv))
+		{
+			const auto power = player->getProp<PlayerProp::HALFHEARTS>().value;
+			return std::format("{}{}", power / 2, (power % 2 == 1 ? ".5" : ""));
+		}
+		if (string::equalsi(val, "playerdarts"sv))
+			return string::to_string(player->getProp<PlayerProp::ARROWS>().value);
+		if (string::equalsi(val, "playerbombs"sv))
+			return string::to_string(player->getProp<PlayerProp::BOMBS>().value);
+		if (string::equalsi(val, "playermp"sv))
+			return string::to_string(player->getProp<PlayerProp::MAGICPOINTS>().value);
+		if (string::equalsi(val, "playershieldpower"sv))
+			return string::to_string(player->getProp<PlayerProp::SHIELDIMAGE>().power.value_or(1));
+		if (string::equalsi(val, "playerglovepower"sv))
+			return string::to_string(player->getProp<PlayerProp::GLOVEPOWER>().value);
+
+		const auto arraySep = val.find('{');
+		const auto flagName = val.substr(0, arraySep);
+		if (const auto flag = player->account.variables.get(flagName).lock(); flag != nullptr && flag->has<std::string>())
+		{
+			if (arraySep == std::string_view::npos)
+				return flag->value.getCopy<std::string>().value_or(""s);
+
+			// We have an array, so find the index.
+			// Arrays are non-standard, but Joey desired them so much he added these in a long time ago.
+			const auto arrayEnd = val.find('}', arraySep);
+			const auto arrayIndex = string::toNumber<size_t>(val.substr(arraySep + 1, arrayEnd - arraySep - 1));
+
+			// Get the value and find the string at the index position.
+			const auto& flagValue = flag->value.get<std::string>()->get();
+			if (const auto values = string::fromCSV(flagValue); !values.empty() && arrayIndex < values.size())
+				return values.at(arrayIndex);
+		}
+
+		// Failed to find anything, so return empty;
+		return std::string{};
+	};
+
+	// Grab values.
+	const auto strValue = collectValue(value);
+
+	// Add to profile string.
+	if (caption.empty())
+		return strValue;
+	return std::format("{}={}", caption, strValue);
+};
+
 /*
 	Pointer-Functions for Packets
 */
@@ -578,186 +700,109 @@ void ServerList::msgSVI_PROFILE(CString& pPacket)
 	if (p2 == nullptr)
 		return;
 
-	// v6 clients don't use the old profile packets.
-	// TODO: Support somehow?
-	if (p2->getVersion() >= CLVER_6_015)
-		return;
-
-	// Start the profile string.
-	CString profile;
-	profile << p2->getProp<PlayerProp::ACCOUNTNAME>().serialize() << pPacket.readString("");
-
-	// Add the time to the profile string.
-	auto time = p2->account.onlineSeconds;
-	CString line = CString() << CString((uint32_t)time / 3600) << " hrs "
-							 << CString((uint32_t)(time / 60) % 60) << " mins "
-							 << CString((uint32_t)time % 60) << " secs";
-	profile >> (char)line.length() << line;
-
-	// Do the old profile method for the old clients.
-	if (p1->isClient() && p1->getVersion() < CLVER_2_1)
+	// Scripted profiles.
+	if (p1->usingScriptedProfile())
 	{
-		CString val;
+		const auto& caller = p1->getProfileCaller();
+		const auto name = pPacket.readChars(pPacket.readGUChar());
+		const auto age = pPacket.readChars(pPacket.readGUChar());
+		const auto sex = pPacket.readChars(pPacket.readGUChar());
+		const auto country = pPacket.readChars(pPacket.readGUChar());
+		const auto messenger = pPacket.readChars(pPacket.readGUChar());
+		const auto email = pPacket.readChars(pPacket.readGUChar());
+		const auto url = pPacket.readChars(pPacket.readGUChar());
+		const auto hangout = pPacket.readChars(pPacket.readGUChar());
+		const auto quote = pPacket.readChars(pPacket.readGUChar());
+		const auto defaultVars = string::toCSVFromPack(
+			std::string_view{caller},
+			"lister"sv,
+			"profile"sv,
+			std::string_view{p2->account.name},
+			name.toStringView(),
+			age.toStringView(),
+			sex.toStringView(),
+			country.toStringView(),
+			messenger.toStringView(),
+			email.toStringView(),
+			url.toStringView(),
+			hangout.toStringView(),
+			quote.toStringView()
+		);
 
-		val = CString(static_cast<int>(p2->account.kills));
-		profile >> (char)val.length() << val;
-
-		val = CString(static_cast<int>(p2->account.deaths));
-		profile >> (char)val.length() << val;
-
-		val = CString(p2->getProp<PlayerProp::FULLHEARTS>().value);
-		profile >> (char)val.length() << val;
-
-		auto rating = p2->getProp<PlayerProp::RATING>();
-		val = CString(static_cast<int>(rating.rating)) << "/" << CString(static_cast<int>(rating.deviation));
-		profile >> (char)val.length() << val;
-
-		val = CString(p2->getProp<PlayerProp::ALIGNMENT>().value);
-		profile >> (char)val.length() << val;
-
-		val = CString(static_cast<int>(p2->getProp<PlayerProp::GRALATS2>().value));
-		profile >> (char)val.length() << val;
-
-		val = CString(p2->getProp<PlayerProp::SWORDIMAGE>().power.value_or(1));
-		profile >> (char)val.length() << val;
-
-		bool canSpin = ((p2->getProp<PlayerProp::STATUS>().value & PLSTATUS_HASSPIN) != 0 ? true : false);
-		val = (canSpin) ? "true" : "false";
-		profile >> (char)val.length() << val;
-	}
-	else if (!p2->isNPCServer())
-	{
-		size_t count = 0;
+		// Online time, wrap in quotes.
+		const auto time = p2->account.onlineSeconds;
+		const auto onlineTime = std::format("\"{} hrs {} mins {} secs\"", time / 3600, (time / 60) % 60, time % 60);
 
 		// Add all the specified variables to the profile string.
-		for (const auto& profileVariable : m_server->cached.playerProfileVariables.value.value())
-		{
-			using defaultProfileType = std::tuple<std::string_view, std::string_view, std::string_view>;
-			constexpr std::array<defaultProfileType, 8> defaultProfileVars {
-				std::make_tuple("playerkills"sv, "Kills:"sv, "kills"sv),
-				{"playerdeaths"sv, "Deaths:"sv, "deaths"sv},
-				{"playerfullhearts"sv, "Maxpower"sv, "maxpower"sv},
-				{"playerrating"sv, "Rating"sv, "rating"sv},
-				{"playerap"sv, "Alignment"sv, "alignment"sv},
-				{"playerrupees"sv, "Gralat"sv, "gelat"sv},
-				{"playerswordpower"sv, "Swordpower"sv, "swordpower"sv},
-				{"canspin"sv, "Spin"sv, "spin"sv},
-			};
-
-			// The Graal client has a buffer overflow with profile variables.
-			// The first 8 can be safely used, everything else depends.
-			// The 2.31 client was verified to work for 26 variables before hitting invalid memory.
-			if (++count == 27)
-				break;
-
-			std::string_view profileVar{profileVariable};
-			std::string_view caption{};
-			std::string_view value{};
-
-			auto collectValue = [&p2](std::string_view val) -> std::string
-			{
-				// Built-in values.
-				if (val == "playerkills")
-					return string::to_string(p2->account.kills);
-				if (val == "playerdeaths")
-					return string::to_string(p2->account.deaths);
-				if (val == "playerfullhearts")
-					return string::to_string(p2->getProp<PlayerProp::FULLHEARTS>().value);
-				if (val == "playerrating")
-				{
-					const auto rating = p2->getProp<PlayerProp::RATING>();
-					return std::format("{}/{}", static_cast<uint16_t>(rating.rating), static_cast<uint16_t>(rating.deviation));
-				}
-				if (val == "playerap")
-					return string::to_string(p2->getProp<PlayerProp::ALIGNMENT>().value);
-				if (val == "playerrupees")
-					return string::to_string(p2->getProp<PlayerProp::GRALATS2>().value);
-				if (val == "playerswordpower")
-					return string::to_string(p2->getProp<PlayerProp::SWORDIMAGE>().power.value_or(1));
-				if (val == "canspin")
-					return (p2->getProp<PlayerProp::STATUS>().value & PLSTATUS_HASSPIN) ? "true" : "false";
-				if (val == "playerhearts")
-				{
-					const auto power = p2->getProp<PlayerProp::HALFHEARTS>().value;
-					return std::format("{}{}", power / 2, (power % 2 == 1 ? ".5" : ""));
-				}
-				if (val == "playerdarts")
-					return string::to_string(p2->getProp<PlayerProp::ARROWS>().value);
-				if (val == "playerbombs")
-					return string::to_string(p2->getProp<PlayerProp::BOMBS>().value);
-				if (val == "playermp")
-					return string::to_string(p2->getProp<PlayerProp::MAGICPOINTS>().value);
-				if (val == "playershieldpower")
-					return string::to_string(p2->getProp<PlayerProp::SHIELDIMAGE>().power.value_or(1));
-				if (val == "playerglovepower")
-					return string::to_string(p2->getProp<PlayerProp::GLOVEPOWER>().value);
-
-				const auto arraySep = val.find('{');
-				const auto flagName = val.substr(0, arraySep);
-				if (const auto flag = p2->account.variables.get(flagName).lock(); flag != nullptr && flag->has<std::string>())
-				{
-					if (arraySep == std::string_view::npos)
-						return flag->value.getCopy<std::string>().value_or(""s);
-
-					// We have an array, so find the index.
-					const auto arrayEnd = val.find('}', arraySep);
-					const auto arrayIndex = string::toNumber<size_t>(val.substr(arraySep + 1, arrayEnd - arraySep - 1));
-
-					// Get the value and find the string at the index position.
-					const auto& flagValue = flag->value.get<std::string>()->get();
-					if (const auto values = string::fromCSV(flagValue); !values.empty() && arrayIndex < values.size())
-						return values.at(arrayIndex);
-				}
-
-				// Failed to find anything, so return empty;
-				return ""s;
-			};
-
-			// key=value
-			if (auto sep = profileVar.find('='); sep != std::string::npos)
-			{
-				caption = string::trim(profileVar.substr(0, profileVar.find('=')));
-				value = string::trim(profileVar.substr(sep + 1));
-
-				// Send an empty space instead of nothing.
-				if (caption.empty())
-					caption = " "sv;
-			}
-			// value
-			else
-			{
-				value = string::trim(profileVar);
-
-				// Check for default variables.
-				size_t i = 0;
-				for (; i < defaultProfileVars.size(); ++i)
-				{
-					const auto& [defaultValue, defaultCaption, convertedCaption] = defaultProfileVars[i];
-					if (value == defaultValue)
-					{
-						caption = (i == count - 1) ? ""sv : convertedCaption;
-						break;
-					}
-				}
-
-				// Otherwise, use the variable name.
-				if (i >= 8 && caption.empty())
-					caption = value;
-			}
-
-			// Grab values.
-			auto strValue = collectValue(value);
-
-			// Add to profile string.
-			if (caption.empty())
-				profile >> (char)strValue.length() << strValue;
-			else
-				profile >> (char)(caption.length() + 1 + strValue.length()) << caption << '=' << strValue;
-		}
+		// ReSharper disable once CppTooWideScopeInitStatement
+		const auto customVars = string::toCSV(m_server->cached.playerProfileVariables.value.value() | std::views::transform([&p2](const std::string& str) { return collectProfileValue(p2, str, std::numeric_limits<size_t>::max()); }));
+		if (customVars.empty())
+			p1->sendPacket(CString() >> (char)PLO_SERVERTEXT << defaultVars << ',' << onlineTime);
+		else p1->sendPacket(CString() >> (char)PLO_SERVERTEXT << defaultVars << ',' << onlineTime << ',' << customVars);
 	}
+	// Older, built-in profiles.
+	else
+	{
+		// Start the profile string.
+		CString profile;
+		profile << p2->getProp<PlayerProp::ACCOUNTNAME>().serialize() << pPacket.readString("");
 
-	// Send the profiles.
-	p1->sendPacket(CString() >> (char)PLO_PROFILE << profile);
+		// Add the time to the profile string.
+		const auto time = p2->account.onlineSeconds;
+		const auto onlineTime = std::format("{} hrs {} mins {} secs", time / 3600, (time / 60) % 60, time % 60);
+		profile >> (char)onlineTime.length() << onlineTime;
+
+		// Do the old profile method for the old clients.
+		if (p1->isClient() && p1->getVersion() < CLVER_2_1)
+		{
+			CString val;
+
+			val = CString(static_cast<int>(p2->account.kills));
+			profile >> (char)val.length() << val;
+
+			val = CString(static_cast<int>(p2->account.deaths));
+			profile >> (char)val.length() << val;
+
+			val = CString(p2->getProp<PlayerProp::FULLHEARTS>().value);
+			profile >> (char)val.length() << val;
+
+			auto rating = p2->getProp<PlayerProp::RATING>();
+			val = CString(static_cast<int>(rating.rating)) << "/" << CString(static_cast<int>(rating.deviation));
+			profile >> (char)val.length() << val;
+
+			val = CString(p2->getProp<PlayerProp::ALIGNMENT>().value);
+			profile >> (char)val.length() << val;
+
+			val = CString(static_cast<int>(p2->getProp<PlayerProp::GRALATS2>().value));
+			profile >> (char)val.length() << val;
+
+			val = CString(p2->getProp<PlayerProp::SWORDIMAGE>().power.value_or(1));
+			profile >> (char)val.length() << val;
+
+			bool canSpin = ((p2->getProp<PlayerProp::STATUS>().value & PLSTATUS_HASSPIN) != 0 ? true : false);
+			val = (canSpin) ? "true" : "false";
+			profile >> (char)val.length() << val;
+		}
+		else if (!p2->isNPCServer())
+		{
+			// Add all the specified variables to the profile string.
+			size_t count = 0;
+			for (const auto& profileVariable : m_server->cached.playerProfileVariables.value.value())
+			{
+				// The Graal client has a buffer overflow with profile variables.
+				// The first 8 can be safely used, everything else depends.
+				// The 2.31 client was verified to work for 26 variables before hitting invalid memory.
+				if (++count == 27)
+					break;
+
+				const auto strValue = collectProfileValue(p2, profileVariable, count);
+				profile >> (char)strValue.length() << strValue;
+			}
+		}
+
+		// Send the profiles.
+		p1->sendPacket(CString() >> (char)PLO_PROFILE << profile);
+	}
 }
 
 void ServerList::msgSVI_ERRMSG(CString& pPacket)
