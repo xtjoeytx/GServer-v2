@@ -750,6 +750,9 @@ void NPC::executeEvents(ScriptEventQueue& events, const ScriptObject& source) co
 	if (events.queue().empty())
 		return;
 
+	for (auto& event : events.queue())
+		event.processing = true;
+
 	m_script.executeEvents(events, source);
 
 	// Execute classes.
@@ -759,7 +762,15 @@ void NPC::executeEvents(ScriptEventQueue& events, const ScriptObject& source) co
 			scriptClass->getScript().executeEvents(events, source);
 	}
 
-	events.queue().clear();
+	// Clear out all the processed events from the queue.
+	// Any events not processed most likely got added to the queue during execution, so we will leave them for the next frame.
+	while (!events.queue().empty())
+	{
+		if (const auto& event = events.queue().front(); !event.processing)
+			break;
+
+		events.queue().pop_front();
+	}
 }
 
 void NPC::setScript(const Script& script)

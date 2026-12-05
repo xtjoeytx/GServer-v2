@@ -33,7 +33,7 @@ constexpr size_t SCRIPTTYPE_COUNT = static_cast<size_t>(ScriptType::COUNT);
 ////////////////////////////////////////////////////////////
 
 /// @brief Identifies an object type that may be used by a scripting language.
-enum class ScriptObjectType
+enum class ScriptObjectType : uint8_t
 {
 	SERVER,
 	NPC,
@@ -124,6 +124,7 @@ struct ScriptEvent
 	ScriptEventType type;
 	ScriptObject initiator;
 	std::vector<std::any> args;
+	bool processing = false;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
