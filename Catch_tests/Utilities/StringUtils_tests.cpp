@@ -198,6 +198,65 @@ SCENARIO("string::join concatenates strings together")
 	}
 }
 
+SCENARIO("string::joinTwo joins two strings together")
+{
+	GIVEN("two non-empty strings")
+	{
+		const std::string str1 = "one";
+		const std::string str2 = "two";
+
+		WHEN("concatenating with a comma delimiter")
+		{
+			const auto result = string::joinTwo(str1, str2, ","sv);
+
+			THEN("the result is a single concatenated string")
+			{
+				REQUIRE(result == "one,two");
+			}
+		}
+
+		WHEN("concatenating with an empty delimiter")
+		{
+			const auto result = string::joinTwo(str1, str2, ""sv);
+
+			THEN("the result is a single concatenated string without separators")
+			{
+				REQUIRE(result == "onetwo");
+			}
+		}
+	}
+
+	GIVEN("one non-empty string and one empty string")
+	{
+		const std::string str1 = "one";
+		const std::string str2 = "";
+
+		WHEN("concatenating with a comma delimiter")
+		{
+			const auto result = string::joinTwo(str1, str2, ","sv);
+			const auto result2 = string::joinTwo(str2, str1, ","sv);
+
+			THEN("the result is just the non-empty string")
+			{
+				REQUIRE(result == "one");
+				REQUIRE(result2 == "one");
+			}
+		}
+
+		WHEN("concatenating with an empty delimiter")
+		{
+			const auto result = string::joinTwo(str1, str2, ""sv);
+			const auto result2 = string::joinTwo(str2, str1, ""sv);
+
+			THEN("the result is just the non-empty string")
+			{
+				REQUIRE(result == "one");
+				REQUIRE(result2 == "one");
+			}
+		}
+	}
+}
+
 SCENARIO("string::tokenize respects quoted text")
 {
 	GIVEN("a command-like string with quoted tokens")
@@ -238,6 +297,44 @@ SCENARIO("string::tokenize with nested string arrays")
 	}
 }
 
+SCENARIO("string::extractCSVToken can extract input")
+{
+	GIVEN("a CSV string that needs to be parsed")
+	{
+		const std::string csv = "simple,\"has,comma\",\"quote \"\" and slash \\\\\",";
+
+		WHEN("serializing and parsing one item")
+		{
+			std::string_view csvView{csv};
+			const auto parsed = string::extractCSVToken(csvView);
+
+			THEN("the parsed data is correct and the view position was altered")
+			{
+				REQUIRE(parsed == "simple");
+				REQUIRE(csvView == "\"has,comma\",\"quote \"\" and slash \\\\\",");
+			}
+		}
+
+		WHEN("serializing and parsing all items")
+		{
+			std::string_view csvView{csv};
+			const auto parsed1 = string::extractCSVToken(csvView);
+			const auto parsed2 = string::extractCSVToken(csvView);
+			const auto parsed3 = string::extractCSVToken(csvView);
+			const auto parsed4 = string::extractCSVToken(csvView);
+
+			THEN("the parsed data is correct and the view position was altered")
+			{
+				REQUIRE(parsed1 == "simple");
+				REQUIRE(parsed2 == "has,comma");
+				REQUIRE(parsed3 == "quote \" and slash \\");
+				REQUIRE(parsed4 == "");
+				REQUIRE(csvView.empty());
+			}
+		}
+	}
+}
+
 SCENARIO("string::toCSV and fromCSV support escaping")
 {
 	GIVEN("fields that require CSV escaping")
@@ -252,6 +349,40 @@ SCENARIO("string::toCSV and fromCSV support escaping")
 			THEN("the parsed data matches the original fields")
 			{
 				REQUIRE(parsed == fields);
+			}
+		}
+	}
+}
+
+SCENARIO("string::toCSV and fromCSV handle empty fields and whitespace")
+{
+	GIVEN("fields with empty strings and whitespace")
+	{
+		const std::vector<std::string> fields = { "", " ", "data", "" };
+
+		WHEN("serializing and parsing")
+		{
+			const auto csv = string::toCSV(fields);
+			const auto parsed = string::fromCSV(csv);
+
+			THEN("the parsed data matches the original fields")
+			{
+				REQUIRE(parsed == fields);
+			}
+		}
+	}
+
+	GIVEN("a CSV string ending with a comma")
+	{
+		const std::string csv = "field1,field2,";
+
+		WHEN("parsing the CSV string")
+		{
+			const auto parsed = string::fromCSV(csv);
+
+			THEN("the last empty field is preserved")
+			{
+				REQUIRE(parsed == std::vector<std::string>{ "field1", "field2", "" });
 			}
 		}
 	}

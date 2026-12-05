@@ -888,6 +888,30 @@ std::string join(std::ranges::input_range auto&& range, const std::string_view d
 	return oss.str();
 }
 
+/// @brief Concatenates two strings, separated by a specified delimiter.
+/// @details If either string is empty, the other string is returned without the delimiter.
+/// @param str1 The first string to concatenate.
+/// @param str2 The second string to concatenate.
+/// @param delim The delimiter string to insert between elements. Defaults to ','.
+/// @return A string containing the concatenated elements, separated by the specified delimiter.
+std::string joinTwo(StringViewIshVariant auto const str1, StringViewIshVariant auto const str2, const std::string_view delim = ","sv)
+{
+	if (str1.empty())
+		return std::string{str2};
+	if (str2.empty())
+		return std::string{str1};
+	return std::format("{}{}{}", str1, delim, str2);
+}
+
+/// @brief Concatenates two strings.
+/// @param str1 The first string to concatenate.
+/// @param str2 The second string to concatenate.
+/// @return A string containing the concatenated elements.
+std::string concat(StringViewIshVariant auto const str1, StringViewIshVariant auto const str2)
+{
+	return std::format("{}{}", str1, str2);
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 
 /// @brief Tokenizes the string, splitting on whitespace, commas, and the optional delimiters, keeping quoted text as a single token.
@@ -1039,16 +1063,21 @@ auto toCSV(StringViewIshVariant auto const& str, std::string_view delim = "\n"sv
 	return toCSV(s, force_quoted);
 }
 
-/// @brief Parses a CSV-formatted string into a vector of strings, handling quoted fields and optional leading whitespace.
+/// @brief Parses the first field of a CSV-formatted string, handling quoted fields and optional leading whitespace.
+/// @details After reading a field of data, it will be removed from the input @p str.
 /// @param str The input string or string view containing CSV data to parse.
 /// @param ignoreLeadingWhitespace If true, leading spaces and tabs before each field are ignored. Defaults to false.
-/// @return A vector of strings, each representing a parsed field from the CSV input.
-std::vector<std::string> fromCSV(StringViewIshVariant auto const& str, const bool ignoreLeadingWhitespace = false)
+/// @return A string representing the parsed data of the first field in the CSV string.
+auto extractCSVToken(StringViewVariant auto& str, const bool ignoreLeadingWhitespace = false)
 {
-	using StrType = std::remove_cvref_t<decltype(str)>;
+	using Elem = std::remove_cvref_t<decltype(str)>::value_type;
+	using Traits = std::remove_cvref_t<decltype(str)>::traits_type;
+	using StringViewType = std::basic_string_view<Elem, Traits>;
+	using StringType = std::basic_string<Elem, Traits>;
 
-	std::vector<std::string> tokens{};
-	auto token = std::string{};
+	auto token = StringType{};
+	if (str.empty())
+		return token;
 
 	bool wordStart = true;
 	bool wordQuoted = false;
@@ -1094,18 +1123,16 @@ std::vector<std::string> fromCSV(StringViewIshVariant auto const& str, const boo
 			else if (c == '"')
 			{
 				// We reached the end of the quoted word.
-				// Store the current word and reset for the next one.
-				wordStart = true;
-				wordQuoted = false;
-				tokens.push_back(token);
-				token.clear();
-
-				// Advance to the comma, ignoring anything after the closing quote.
+				// Find the next comma, ignoring anything after the closing quote.
 				// Text after an unescaped quote is invalid, so just skip it.
-				auto nextcomma = str.find(',', i + 1);
-				if (nextcomma == StrType::npos)
-					break;
-				i = nextcomma;
+				// After we find the next entry, remove everything up to it from the input string.
+				if (const auto nextcomma = str.find(',', i + 1); nextcomma != StringViewType::npos)
+					str = str.substr(nextcomma + 1);
+				else
+					str = {};
+
+				// Return the token.
+				return token;
 			}
 			else
 			{
@@ -1117,25 +1144,57 @@ std::vector<std::string> fromCSV(StringViewIshVariant auto const& str, const boo
 		{
 			if (c == ',')
 			{
-				// We reached the end of the quoted word.
-				// Store the current word and reset for the next one.
-				wordStart = true;
-				wordQuoted = false;
-				tokens.push_back(token);
-				token.clear();
+				// Remove everything we processed.
+				if (i < str.length())
+					str = str.substr(i + 1);
+
+				// We reached the end, so return the token.
+				return token;
 			}
-			else
-			{
-				// Add the current character to the token.
-				token += c;
-				wordStart = false;
-			}
+
+			// Add the current character to the token.
+			token += c;
+			wordStart = false;
 		}
 	}
 
-	// Push the last token if it exists.
-	if (!token.empty())
-		tokens.push_back(token);
+	// Remove everything we processed.
+	str = {};
+
+	return token;
+}
+
+/// @brief Parses the first field of a CSV-formatted string, handling quoted fields and optional leading whitespace.
+/// @param str The input string or string view containing CSV data to parse.
+/// @param ignoreLeadingWhitespace If true, leading spaces and tabs before each field are ignored. Defaults to false.
+/// @return A string representing the parsed data of the first field in the CSV string.
+auto peekCSVToken(StringViewVariant auto const& str, const bool ignoreLeadingWhitespace = false)
+{
+	using Elem = std::remove_cvref_t<decltype(str)>::value_type;
+	using Traits = std::remove_cvref_t<decltype(str)>::traits_type;
+	using StringViewType = std::basic_string_view<Elem, Traits>;
+	StringViewType strView{str};
+	return extractCSVToken(strView, ignoreLeadingWhitespace);
+}
+
+/// @brief Parses a CSV-formatted string into a vector of strings, handling quoted fields and optional leading whitespace.
+/// @param str The input string or string view containing CSV data to parse.
+/// @param ignoreLeadingWhitespace If true, leading spaces and tabs before each field are ignored. Defaults to false.
+/// @return A vector of strings, each representing a parsed field from the CSV input.
+inline std::vector<std::string> fromCSV(std::string_view str, const bool ignoreLeadingWhitespace = false)
+{
+	std::vector<std::string> tokens;
+	const std::string_view original{str};
+
+	size_t loopMax = str.length();
+	while (loopMax-- > 0 && !str.empty())
+	{
+		tokens.emplace_back(extractCSVToken(str, ignoreLeadingWhitespace));
+	}
+
+	// Handle a final blank field.
+	if (const auto trimmed = string::trimRight(original); !trimmed.empty() && string::trimRight(original).back() == ',')
+		tokens.emplace_back();
 
 	return tokens;
 }
@@ -1546,7 +1605,7 @@ inline auto to_string(const double value, const int width, const int precision)
 /// @param str A reference to the string view to extract from.
 /// @param delim The delimiter character to use for splitting lines. Defaults to '\n'.
 /// @return A string view containing the extracted line or substring up to the delimiter. If the delimiter is not found, returns the whole string.
-inline auto retrieveLine(StringViewVariant auto const str, const char delim = '\n')
+inline auto peekLine(StringViewVariant auto const str, const char delim = '\n')
 {
 	using Elem = std::remove_cvref_t<decltype(str)>::value_type;
 	using Traits = std::remove_cvref_t<decltype(str)>::traits_type;
@@ -1564,12 +1623,12 @@ inline auto retrieveLine(StringViewVariant auto const str, const char delim = '\
 /// @param str A reference to the string to extract from.
 /// @param delim The delimiter character to use for splitting lines. Defaults to '\n'.
 /// @return A string view containing the extracted line or substring up to the delimiter. If the delimiter is not found, returns the whole string.
-inline auto retrieveLine(StringVariant auto const& str, const char delim = '\n')
+inline auto peekLine(StringVariant auto const& str, const char delim = '\n')
 {
 	using Elem = std::remove_cvref_t<decltype(str)>::value_type;
 	using Traits = std::remove_cvref_t<decltype(str)>::traits_type;
 	using StringViewType = std::basic_string_view<Elem, Traits>;
-	return retrieveLine(StringViewType{str}, delim);
+	return peekLine(StringViewType{str}, delim);
 }
 
 /// @brief Extracts the next line or substring from a string view, using a specified delimiter, modifying the view.

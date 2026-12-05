@@ -1284,7 +1284,7 @@ SetResults NPC::setProp(const NPCProp prop, const SetBy setBy, PropertyBase* bas
 			// Get the gani.
 			std::string gani = ganiProp->gani.value_or("idle");
 			const auto ganiLimited = props::Limits::apply(gani, props::Limits::GaniLength);
-			const auto ganiNoProps = string::retrieveLine(gani, ',');
+			const auto ganiNoProps = string::peekLine(gani, ',');
 
 			// Check if the gani changed in a meaningful way.
 			bool allowChange = true;

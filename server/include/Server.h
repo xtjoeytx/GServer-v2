@@ -606,7 +606,7 @@ inline void Server::logToFileSafely(std::filesystem::path fileName, string::Inpu
 inline void Server::sendToRC(const CString& pMessage, const std::weak_ptr<Player>& pSender)
 {
 	std::string_view message = pMessage.toStringView();
-	message = string::retrieveLine(message);
+	message = string::peekLine(message);
 
 	if (!processRCChat(message, pSender))
 		sendPacketToType(PLTYPE_ANYRC, CString() >> (char)PLO_RC_CHAT << message, pSender);
@@ -615,7 +615,7 @@ inline void Server::sendToRC(const CString& pMessage, const std::weak_ptr<Player
 inline void Server::sendToNC(const CString& pMessage, const std::weak_ptr<Player>& pSender)
 {
 	std::string_view message = pMessage.toStringView();
-	message = string::retrieveLine(message);
+	message = string::peekLine(message);
 
 	if (!processRCChat(message, pSender))
 		sendPacketToType(PLTYPE_ANYNC, CString() >> (char)PLO_RC_CHAT << message, pSender);

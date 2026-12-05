@@ -358,7 +358,7 @@ SetResults Player::setProp(PlayerProp prop, SetBy setBy, PropertyBase* base)
 			// Ganis can be set to themselves to play it again from the beginning, so don't check for equality here.
 			std::string gani = ganiProp->gani.value_or("idle");
 			account.character.gani = props::Limits::apply(gani, props::Limits::GaniLength);
-			const auto ganiWithoutAttr = string::retrieveLine(account.character.gani, ',');
+			const auto ganiWithoutAttr = string::peekLine(account.character.gani, ',');
 
 			// Allow spin to hurt things.
 			if (ganiWithoutAttr == "spin")

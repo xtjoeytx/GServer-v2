@@ -34,6 +34,20 @@ namespace preagonal
 ////////////////////////////////////////////////////////////////////////////////
 
 //----------------------------
+// Tags
+
+// clang-format off
+struct inform_client_t { explicit inform_client_t() = default; };
+inline constexpr inform_client_t inform_client{};
+
+struct clear_container_t { explicit clear_container_t() = default; };
+inline constexpr clear_container_t clear_container{};
+
+struct as_unprocessed_t { explicit as_unprocessed_t() = default; };
+inline constexpr as_unprocessed_t as_unprocessed{};
+// clang-format on
+
+//----------------------------
 // Concepts
 
 template<class P>
@@ -353,7 +367,7 @@ inline static auto toNonOwningRange(Ts&&... range)
 	const size_t size = sizeof...(range);
 
 	// clang-format off
-	auto ptr_array = std::array<std::add_pointer_t<CommonType>, size>{&range...};
+	auto ptr_array = std::array<std::add_pointer_t<std::add_const_t<CommonType>>, size>{&range...};
 	return std::views::iota(size_t{0}, size)
 		| std::views::transform([arr = std::move(ptr_array)](size_t index) { return *arr[index]; });
 	// clang-format on
@@ -439,17 +453,6 @@ inline constexpr bool inList(C&& check, const std::array<T, N>& arr)
 		return inList(std::forward<C>(check), values...);
 	}, arr);
 }
-
-//----------------------------
-// Tags
-
-// clang-format off
-struct inform_client_t { explicit inform_client_t() = default; };
-inline constexpr inform_client_t inform_client{};
-
-struct clear_container_t { explicit clear_container_t() = default; };
-inline constexpr clear_container_t clear_container{};
-// clang-format on
 
 //----------------------------
 // RAII structs

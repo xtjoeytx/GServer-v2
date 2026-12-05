@@ -268,7 +268,7 @@ HandlePacketResult PlayerNC::msgPLI_NC_NPCFLAGSSET(CString& pPacket)
 			{
 				auto flagBeingSet = std::ranges::find_if(incomingFlags, [&storeFlagName](const std::string& flag)
 				{
-					const auto incomingFlagValue = string::retrieveLine(flag, '=');
+					const auto incomingFlagValue = string::peekLine(flag, '=');
 					return incomingFlagValue == storeFlagName;
 				});
 

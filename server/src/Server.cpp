@@ -2262,7 +2262,7 @@ bool Server::processRCChat(std::string_view message, const std::weak_ptr<Player>
 		}
 
 		// Return a list of files found.
-		for (auto & [filename, category] : found)
+		for (auto& [filename, category] : found)
 		{
 			player->sendPacket(CString() >> (char)PLO_RC_CHAT << "Server: File found (" << search << "): " << filename << " [" << category << "]");
 		}

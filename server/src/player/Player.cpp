@@ -1444,11 +1444,11 @@ void Player::constructScriptParameters()
 				if (const auto engine = npcServer->scripting.getDefaultScriptEngineClient(); engine != nullptr)
 				{
 					// Retrieve up to the first space.
-					auto line = string::retrieveLine(std::string_view{ account.character.chatMessage }, ' ');
+					auto line = string::peekLine(std::string_view{account.character.chatMessage}, ' ');
 
 					// GS1: Then retrieve up to a question mark, since ternary's are not supported.
 					if (engine->getEngineName() == gs1::ScriptEngineGS1::EngineName)
-						line = string::retrieveLine(line, '?');
+						line = string::peekLine(line, '?');
 
 					if (auto result = engine->processMathExpression(line, source::FromPlayer(m_id)); result.has_value())
 						return result.value();
