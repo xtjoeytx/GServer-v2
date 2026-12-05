@@ -767,6 +767,7 @@ bool FlatFileAccountLoader::forceSaveAccount(const Account& account)
 	// Get the file name for the account.
 	auto& fs = server->getFileSystemServer();
 	auto accountFileName = std::format("{}.txt", account.name);
+	string::replaceMutate(accountFileName, ":", "_");
 	auto accountPath = fs.findi(fs::FileCategory::ACCOUNT, accountFileName);
 	if (accountPath.empty())
 		accountPath = std::filesystem::path{"accounts"} / accountFileName;
