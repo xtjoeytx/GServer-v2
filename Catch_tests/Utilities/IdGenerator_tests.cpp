@@ -48,6 +48,33 @@ SCENARIO("IdGenerator")
 				}
 			}
 		}
+
+		WHEN("getting 5 ids starting at 300")
+		{
+			generator.reset();
+			generator.createSegment(300);
+			for (int i = 0; i < 5; ++i)
+				generator.getAvailableId(300);
+
+			THEN("the next id should be 305")
+			{
+				REQUIRE(generator.peekNextId(300) == 305);
+			}
+
+			AND_THEN("freeing ids out of order")
+			{
+				generator.freeId(304);
+				generator.freeId(303);
+				generator.freeId(301);
+				generator.freeId(302);
+				generator.freeId(300);
+
+				THEN("the next id should be 300")
+				{
+					REQUIRE(generator.peekNextId(300) == 300);
+				}
+			}
+		}
 	}
 
 	GIVEN("A generator that starts at 10001")

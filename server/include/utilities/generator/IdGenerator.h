@@ -204,7 +204,7 @@ protected:
 			{
 				if (it == segment.freeIds.rend())
 					segment.freeIds.clear();
-				else segment.freeIds.erase(*it.base());
+				else segment.freeIds.erase(it.base(), segment.freeIds.end());
 				segment.nextId = searchId;
 			}
 		}
