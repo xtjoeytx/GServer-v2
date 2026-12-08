@@ -273,6 +273,10 @@ public:
 	~NPC();
 
 public:
+	/// @brief Sets the NPC's starting mod time.
+	/// @param fromWhen The mod time to set.
+	void setInitialModTime(clock::time_point fromWhen);
+
 	/// @brief Records the current state as the initial state of the NPC.
 	[[a::inline]] void recordInitialState();
 

@@ -108,11 +108,20 @@ NPC::NPC(const NPCID id, const NPCStorageType storageType)
 NPC::~NPC()
 {
 #ifdef DEBUG
-	log::printLine(log::server, "Destroying NPC [{}] '{}' in level '{}'.", id, name, level);
+	log::printLine(log::server, "Destroying NPC [{}] '{}' in level '{}' [{},{}].", id, name, level, character.mapX, character.mapY);
 #endif
 }
 
 //----------------------------
+
+void NPC::setInitialModTime(const clock::time_point fromWhen)
+{
+	for (auto& prop : modTime)
+	{
+		if (prop.has_value())
+			prop.value() = fromWhen;
+	}
+}
 
 void NPC::resetToInitialState()
 {
@@ -247,7 +256,8 @@ bool NPC::warp(const LevelPtr& destinationLevel, const std::optional<PixelPositi
 void NPC::setLevel(const LevelPtr& newLevel)
 {
 	// Refresh our mod times.
-	refreshModTimes(m_server->getFrameStartTime());
+	if (newLevel != nullptr && newLevel->levelName != level)
+		refreshModTimes(m_server->getFrameStartTime());
 
 	level = newLevel != nullptr ? newLevel->levelName : ""s;
 	m_currentLevel = newLevel;
@@ -1760,7 +1770,7 @@ void NPC::setPropsFromPacket(CString& packet, const PlayerPtr& source)
 {
 	try
 	{
-		DO_PACKETLOG(log::printBlock(log::networkdump, "NPC::setPropsFromPacket:\n"));
+		DO_PACKETLOG(log::printBlock(log::networkdump, "NPC::setPropsFromPacket [ID {}]:\n", id));
 
 		PropertySendResults results;
 		const auto setBy = (source != nullptr ? SetBy::CLIENT : SetBy::SERVER);
@@ -1820,7 +1830,7 @@ CString NPC::getModifiedPropsPacket() const
 
 		if (modTime[i].has_value() && modTime[i] != m_savedModTime[i])
 		{
-			DO_PACKETLOG(if (!printedHeader) { printedHeader = true; log::printBlock(log::networkdump, "NPC::getModifiedPropsPacket:\n"); log::printBlock(log::networkdump, "  NPCProp::ID: value: {}\n", id); });
+			DO_PACKETLOG(if (!printedHeader) { printedHeader = true; log::printBlock(log::networkdump, "NPC::getModifiedPropsPacket [ID {}]:\n", id); });
 
 			if (i == PROPID(NPCProp::GANI) && !isCharacter())
 			{
@@ -1856,7 +1866,7 @@ CString NPC::getModifiedPropsPacket() const
 
 CString NPC::getAllPropsPacket(const std::optional<clock::time_point> newTime) const
 {
-	DO_PACKETLOG(log::printBlock(log::networkdump, "NPC::getAllPropsPacket:\n"));
+	DO_PACKETLOG(log::printBlock(log::networkdump, "NPC::getAllPropsPacket [ID {}]:\n", id));
 
 	CString retVal;
 	constexpr auto pmax = NPCPROP_COUNT;
@@ -1866,7 +1876,7 @@ CString NPC::getAllPropsPacket(const std::optional<clock::time_point> newTime) c
 		if (!canSendProp(static_cast<NPCProp>(i)))
 			continue;
 
-		if (modTime[i].has_value() && modTime[i].value() >= newTime.value_or(clock::time_point::min()))
+		if (modTime[i].has_value() && modTime[i].value() > newTime.value_or(clock::time_point::min()))
 		{
 			if (i == PROPID(NPCProp::GANI) && !isCharacter())
 			{

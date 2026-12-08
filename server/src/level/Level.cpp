@@ -1466,6 +1466,7 @@ void Level::sendNPCsToPlayer(const std::shared_ptr<Player>& player, std::optiona
 		}
 
 		// If this NPC belongs on a different level, tell the client to change the active level.
+		// TODO: This probably isn't needed anymore.
 		if (auto npcLevel = npc->getLevel(); currentLevel != npcLevel.get())
 		{
 			player->sendPacket(CString() >> (char)PLO_SETACTIVELEVEL << npcLevel->levelName);
@@ -3456,9 +3457,7 @@ std::generator<NPCID> Level::findNPCsInRangeForData(const PixelPosition& positio
 	// All NPCs in a 3x3 grid centered on the position (or the current level in the case of a bigmap).
 
 	std::optional<MapPosition> mapPositionOpt = std::nullopt;
-	if (isOnBigMap())
-		mapPositionOpt = m_map->getLevelPosition(levelName);
-	else if (isGmap())
+	if (isGmap())
 		mapPositionOpt = toMapPosition(position);
 
 	// No map position?  Send all NPCs in the level.
@@ -3478,30 +3477,12 @@ std::generator<NPCID> Level::findNPCsInRangeForData(const PixelPosition& positio
 	if (endX >= m_map->size.width()) endX = m_map->size.width() - 1;
 	if (endY >= m_map->size.height()) endY = m_map->size.height() - 1;
 
-	if (isOnBigMap())
+	for (const auto npcId : m_npcs)
 	{
-		for (int y = startY; y <= endY; ++y)
+		if (const auto npc = m_server->getNPC(npcId); npc != nullptr)
 		{
-			for (int x = startX; x <= endX; ++x)
-			{
-				const auto hintLevel = std::const_pointer_cast<Level>(shared_from_this());
-				if (auto level = m_server->getLoadedLevel(m_map->getLevelNameAt(x, y), hintLevel); level != nullptr)
-				{
-					for (const auto& npcId : level->m_npcs)
-						co_yield npcId;
-				}
-			}
-		}
-	}
-	else if (isGmap())
-	{
-		for (const auto npcId : m_npcs)
-		{
-			if (const auto npc = m_server->getNPC(npcId); npc != nullptr)
-			{
-				if (inRangeInclusive(npc->character.mapX, startX, endX) && inRangeInclusive(npc->character.mapY, startY, endY))
-					co_yield npcId;
-			}
+			if (inRangeInclusive(npc->character.mapX, startX, endX) && inRangeInclusive(npc->character.mapY, startY, endY))
+				co_yield npcId;
 		}
 	}
 }

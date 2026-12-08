@@ -375,6 +375,10 @@ void LevelLoader::loadStaticDataNPCs(const LevelPtr& level, std::optional<MapPos
 		auto npcId = gen.getAvailableId(NPCID_GEN_LOCAL);
 		const auto npc = std::make_shared<NPC>(npcId, NPCStorageType::LEVEL);
 
+		// Set the NPC's mod times to the level's mod time.
+		npc->setInitialModTime(staticData->modTime);
+		npc->recordCurrentPropModTime();
+
 		// Cached data.
 		npc->indexInLevelFile = npcData.index;
 		npc->character.localPixelX = npcData.position.x();

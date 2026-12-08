@@ -1077,10 +1077,12 @@ void Server::loadMapLevels() const
 
 void Server::loadGanis()
 {
+	// clang-format off
 	for (const auto ganiFile : m_fsWorld.info(fs::FileCategory::FILE) | toSharedPtr | std::views::filter([](const fs::FileDataPtr& data) { return string::equalsi(data->file.extension().string(), ".gani"sv); }))
 	{
 		m_animationManager.addResource(ganiFile->file.filename());
 	}
+	// clang-format on
 }
 
 void Server::saveServerFlags()
@@ -1593,8 +1595,11 @@ std::shared_ptr<NPC> Server::addNPC(NPCPtr npc, const bool sendToPlayers)
 	if (running)
 	{
 		// clang-format off
-		log::printLine(log::server, "Adding NPC [{}] '{}' at ({}, {})[{},{}] in level '{}'.",
-			npc->id, npc->name, npc->character.localPixelX, npc->character.localPixelY, npc->character.mapX, npc->character.mapY, npc->level);
+		log::printLine(log::server, "Adding NPC [{}] '{}' at ({}, {})[{:.2f}, {:.2f}] in level '{}' [{},{}].",
+			npc->id, npc->name,
+			npc->character.localPixelX, npc->character.localPixelY,
+			npc->character.localPixelX / 16.0f, npc->character.localPixelY / 16.0f,
+			npc->level, npc->character.mapX, npc->character.mapY);
 		// clang-format on
 	}
 #endif

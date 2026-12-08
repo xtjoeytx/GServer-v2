@@ -1015,26 +1015,46 @@ HandlePacketResult PlayerClient::msgPLI_ADJACENTLEVEL(CString& pPacket)
 	const CString levelNameC = pPacket.readString("");
 	const std::string_view levelName = levelNameC.toStringView();
 
+	const auto currentLevel = getLevel();
+	StaticLevelDataPtr staticData = nullptr;
+	SubLevelPtr subLevel = nullptr;
+
 	// Check if the adjacent level is on the player's current gmap.
 	// The gmap might have customized data.
-	if (const auto currentLevel = getLevel(); currentLevel != nullptr && currentLevel->isGmap())
+	if (currentLevel != nullptr && currentLevel->isGmap())
 	{
-		if (const auto subLevel = currentLevel->getSubLevelByName(levelName); subLevel != nullptr)
+		if (const auto gmapSubLevel = currentLevel->getSubLevelByName(levelName); gmapSubLevel != nullptr)
 		{
-			if (const auto staticData = subLevel->staticData.lock(); staticData != nullptr)
+			if (const auto gmapStaticData = subLevel->staticData.lock(); gmapStaticData != nullptr)
 			{
-				sendStaticLevelData(staticData, subLevel, modTime);
-				cacheStaticLevelAsSeen(staticData);
+				staticData = gmapStaticData;
+				subLevel = gmapSubLevel;
 			}
-			return HandlePacketResult::Handled;
 		}
 	}
-
 	// Otherwise, send the normal static data.
-	if (const auto cachedData = m_server->getCachedLevelData(levelName); cachedData != nullptr)
+	else
 	{
-		sendStaticLevelData(cachedData, nullptr, modTime);
-		cacheStaticLevelAsSeen(cachedData);
+		staticData = m_server->getCachedLevelData(levelName);
+	}
+
+	// Send the adjacent level.
+	if (staticData != nullptr)
+	{
+		sendStaticLevelData(staticData, subLevel, modTime);
+		cacheStaticLevelAsSeen(staticData);
+		sendPacket(CString() >> (char)PLO_LEVELNAME << getLevelName());
+	}
+
+	// If the current level is a bigmap, check if we should send the adjacent level's NPCs.
+	if (m_server->cached.sendToNearbyBigmapLevels.getValue() == true && currentLevel != nullptr && currentLevel->isOnBigMap())
+	{
+		if (const auto adjacentLevel = m_server->getLoadedLevel(levelName, shared_from_this()); adjacentLevel != nullptr && !adjacentLevel->getNPCs().empty())
+		{
+			sendPacket(CString() >> (char)PLO_SETACTIVELEVEL << levelName);
+			adjacentLevel->sendNPCsToPlayer(shared_from_this(), clock::from_time_t(modTime));
+			sendPacket(CString() >> (char)PLO_SETACTIVELEVEL << currentLevel->levelName);
+		}
 	}
 
 	return HandlePacketResult::Handled;

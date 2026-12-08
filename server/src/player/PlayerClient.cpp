@@ -1574,9 +1574,6 @@ bool PlayerClient::sendStaticLevelData(const std::shared_ptr<StaticLevelData>& s
 		sendPacket(CString() >> (char)PLO_LEVELBOARD);
 	}
 
-	// If the player is the leader on their level, also send the isleader packet.
-	checkAndInformIfLevelLeader();
-
 	return true;
 }
 
@@ -1608,7 +1605,7 @@ bool PlayerClient::sendDynamicLevelData(const std::shared_ptr<Level>& level, std
 	checkAndInformIfLevelLeader();
 
 	// Send NPCs.
-	level->sendNPCsToPlayer(self, cachedModTime);
+	level->sendNPCsToPlayer(self, cachedModTime.value_or(staticLevelData->modTime));
 
 	// Move the carry NPC to the new level.
 	if (m_carryNPC != 0)
