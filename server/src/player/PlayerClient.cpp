@@ -1498,10 +1498,7 @@ bool PlayerClient::sendStaticLevelData(const std::shared_ptr<StaticLevelData>& s
 			clientCachedTime = std::nullopt;
 	}
 
-	// The client already knows this data, so don't send it.
-	if (m_loaded && clientCachedTime == levelModTime)
-		return true;
-
+	const bool alreadyKnown = m_loaded && clientCachedTime == levelModTime;
 	bool sentBoard = false;
 
 	// Tell the client that the following data is for the specified level.
@@ -1511,8 +1508,12 @@ bool PlayerClient::sendStaticLevelData(const std::shared_ptr<StaticLevelData>& s
 	// If we haven't loaded yet, send a blank board packet first.
 	// This solves a client bug where it will animate the board tiles before checking if it is a type 1 tileset.
 	// The blank board packet makes the client go through the tiledef loading routine before the actual board tiles are sent.
-	if (!m_loaded)
+	if (!m_loaded || alreadyKnown)
 		sendPacket(CString() >> (char)PLO_LEVELBOARD);
+
+	// The client already knows this data, so don't send it.
+	if (alreadyKnown)
+		return true;
 
 	// If we have not entered this level during this session, send board data.
 	// Also send if the client sends a cache time that doesn't match the level.
