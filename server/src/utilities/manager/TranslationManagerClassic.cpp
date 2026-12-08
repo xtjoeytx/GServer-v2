@@ -79,7 +79,7 @@ void TranslationManagerClassic::loadTranslations(const std::filesystem::path& di
 
 	// Always include the "Original" domain.
 	if (!m_domains.contains(originalLanguage))
-		m_domains.emplace(originalLanguage, TranslationMap{.filename = directory / "slanguageOriginal.txt"});
+		m_domains.insert_or_assign(std::string{originalLanguage}, TranslationMap{.filename = directory / "slanguageOriginal.txt"});
 }
 
 void TranslationManagerClassic::reloadTranslation(const std::filesystem::path& filePath)
@@ -126,7 +126,7 @@ void TranslationManagerClassic::loadDomain(const std::filesystem::path& filePath
 		translations.lines.emplace(md5, std::move(value));
 	}
 
-	m_domains.emplace(std::move(domain), std::move(translations));
+	m_domains.insert_or_assign(std::move(domain), std::move(translations));
 }
 
 void TranslationManagerClassic::saveTranslation(const std::string_view domain)
@@ -179,7 +179,7 @@ std::tuple<std::string_view, size_t, size_t> TranslationManagerClassic::syncLang
 
 		std::string languageFile{filePrefix};
 		languageFile.append(calculatedLanguage).append(".txt");
-		domain = m_domains.emplace(calculatedLanguage, TranslationMap{.filename = original->second.filename.parent_path() / languageFile}).first;
+		domain = m_domains.insert_or_assign(std::string{calculatedLanguage}, TranslationMap{.filename = original->second.filename.parent_path() / languageFile}).first;
 	}
 
 	// Can't find a language, return failure.
@@ -261,7 +261,7 @@ size_t TranslationManagerClassic::generateAllLanguageStubs()
 
 void TranslationManagerClassic::registerOriginalText(const std::string_view key)
 {
-	auto hash = generateHash(key);
+	const auto hash = generateHash(key);
 
 	const auto domain = m_domains.find(originalLanguage);
 	if (domain == m_domains.end())
@@ -271,7 +271,7 @@ void TranslationManagerClassic::registerOriginalText(const std::string_view key)
 		return;
 
 	// Not found, add to "Original" and return the key.
-	domain->second.lines.emplace(hash, key);
+	domain->second.lines.insert_or_assign(hash, key);
 }
 
 bool TranslationManagerClassic::addTranslation(const std::string_view language, const std::string_view key, const std::string_view translation)
@@ -290,7 +290,7 @@ bool TranslationManagerClassic::addTranslation(const std::string_view language, 
 		if (const auto originalDomain = m_domains.find(originalLanguage); originalDomain != m_domains.end())
 			languageFile = originalDomain->second.filename.parent_path() / std::format("{}{}.txt", filePrefix, calculatedLanguage);
 
-		domain = m_domains.emplace(calculatedLanguage, TranslationMap{.filename = languageFile}).first;
+		domain = m_domains.insert_or_assign(std::string{calculatedLanguage}, TranslationMap{.filename = languageFile}).first;
 	}
 
 	// Failed to find or create it.
