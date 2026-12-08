@@ -1039,11 +1039,13 @@ HandlePacketResult PlayerClient::msgPLI_ADJACENTLEVEL(CString& pPacket)
 	}
 
 	// Send the adjacent level.
-	if (staticData != nullptr)
+	if (staticData != nullptr && modTime != clock::to_time_t(staticData->modTime))
 	{
 		sendStaticLevelData(staticData, subLevel, modTime);
 		cacheStaticLevelAsSeen(staticData);
+
 		sendPacket(CString() >> (char)PLO_LEVELNAME << getLevelName());
+		checkAndInformIfLevelLeader();
 	}
 
 	// If the current level is a bigmap, check if we should send the adjacent level's NPCs.
