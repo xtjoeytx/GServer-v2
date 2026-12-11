@@ -313,26 +313,32 @@ void Server::cleanup()
 
 	m_npcList.clear();
 	m_shootParams.clear();
+	m_scheduledTasks.clear();
 
-	auto players = m_playerList | std::views::transform([](const auto& pair)
-	{
-		return pair.second;
-	});
+	// clang-format off
+	auto players = m_playerList | std::views::transform([](const auto& pair) { return pair.second; });
 	const std::vector<PlayerPtr> deletePlayers{std::ranges::begin(players), std::ranges::end(players)};
 	for (auto& player : deletePlayers)
 	{
 		player->sendPacket(CString() >> (char)PLO_DISCMESSAGE << "Server is shutting down.");
 		player->cleanup();
 	}
+	// clang-format on
 
 	m_npcServer.reset();
 	m_playerList.clear();
 
 	m_levelList.clear();
+	m_cachedLevelDataList.clear();
 	m_mapList.clear();
+	m_gmapLevels.clear();
+	m_archivedBoardChanges.clear();
 
 	saveWeapons();
 	m_weaponList.clear();
+
+	Scripting.events.queue().clear();
+	Scripting.variables.store.clear();
 
 	m_npcIdGenerator.reset();
 	m_playerIdGenerator.reset();
