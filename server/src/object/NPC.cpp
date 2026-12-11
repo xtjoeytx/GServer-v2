@@ -1876,7 +1876,7 @@ CString NPC::getAllPropsPacket(const std::optional<clock::time_point> newTime) c
 		if (!canSendProp(static_cast<NPCProp>(i)))
 			continue;
 
-		if (modTime[i].has_value() && modTime[i].value() > newTime.value_or(clock::time_point::min()))
+		if (modTime[i].has_value() && modTime[i].value() >= newTime.value_or(clock::time_point::min()))
 		{
 			if (i == PROPID(NPCProp::GANI) && !isCharacter())
 			{
