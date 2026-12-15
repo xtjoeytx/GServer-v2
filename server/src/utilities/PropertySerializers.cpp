@@ -52,6 +52,13 @@ bool exBodyColorsEnabled()
 	return server->cached.enableExBodyColors.getValue();
 }
 
+static void sanitize(std::string& value)
+{
+	string::trimMutate(value);
+	string::eraseCharsMutate(value, "\r"sv);
+	std::ranges::replace(value, '\n', '\xa7');
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // -----------------------------------------------
@@ -71,6 +78,7 @@ void PropertyString::deserialize(CString& data)
 void PropertyString::apply(const GameValue& gameValue)
 {
 	value = gameValue.getCopy<std::string>().value_or(""s);
+	sanitize(value);
 }
 
 std::format_context::iterator PropertyString::format(std::format_context& ctx) const
@@ -142,6 +150,7 @@ void PropertySwordPower::deserialize(CString& data)
 void PropertySwordPower::apply(const GameValue& gameValue)
 {
 	image = gameValue.getCopy<std::string>().value_or(""s);
+	sanitize(image);
 }
 
 std::format_context::iterator PropertySwordPower::format(std::format_context& ctx) const
@@ -206,6 +215,7 @@ void PropertyShieldPower::deserialize(CString& data)
 void PropertyShieldPower::apply(const GameValue& gameValue)
 {
 	image = gameValue.getCopy<std::string>().value_or(""s);
+	sanitize(image);
 }
 
 std::format_context::iterator PropertyShieldPower::format(std::format_context& ctx) const
@@ -274,10 +284,12 @@ void PropertyGaniOrBowGif::apply(const GameValue& gameValue)
 		if (bowGif.has_value())
 			currentBowPower = bowGif.value().second;
 		bowGif = std::make_pair(gameValue.getCopy<std::string>().value_or(""s), currentBowPower);
+		sanitize(bowGif.value().first);
 	}
 	else
 	{
 		gani = gameValue.getCopy<std::string>().value_or(""s);
+		sanitize(gani.value());
 	}
 }
 
@@ -328,6 +340,7 @@ void PropertyHeadGif::deserialize(CString& data)
 void PropertyHeadGif::apply(const GameValue& gameValue)
 {
 	image = gameValue.getCopy<std::string>().value_or(""s);
+	sanitize(std::get<std::string>(image));
 }
 
 std::format_context::iterator PropertyHeadGif::format(std::format_context& ctx) const
@@ -570,6 +583,7 @@ void PropertyGS1Script::deserialize(CString& data)
 void PropertyGS1Script::apply(const GameValue& gameValue)
 {
 	script = gameValue.getCopy<std::string>().value_or(""s);
+	sanitize(script);
 }
 
 std::format_context::iterator PropertyGS1Script::format(std::format_context& ctx) const
