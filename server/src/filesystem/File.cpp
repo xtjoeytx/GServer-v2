@@ -504,14 +504,20 @@ std::streampos File::getStreamPosition() const
 File& File::setStreamPosition(const std::streampos& position)
 {
 	if (opened())
+	{
+		m_inputStream->clear();
 		m_inputStream->seekg(position);
+	}
 	return *this;
 }
 
 File& File::setStreamPosition(const std::streamoff& offset, const std::ios_base::seekdir origin)
 {
 	if (opened())
+	{
+		m_inputStream->clear();
 		m_inputStream->seekg(offset, origin);
+	}
 	return *this;
 }
 
@@ -526,7 +532,7 @@ bool File::finishedReading() const
 {
 	if (m_inputStream == nullptr || !opened())
 		return true;
-	return m_inputStream->eof();
+	return m_inputStream->eof() || m_inputStream->fail() || m_inputStream->bad();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
