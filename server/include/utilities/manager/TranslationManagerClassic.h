@@ -23,7 +23,7 @@ public:
 	struct TranslationMap
 	{
 		std::filesystem::path filename;
-		string_map<std::string> lines;
+		string_ordered_map<std::string> lines;
 	};
 
 public:

@@ -125,6 +125,9 @@ template<class T>
 using string_multimap = std::unordered_multimap<std::string, T, string::string_hash, string::string_hash_equal>;
 
 template<class T>
+using string_ordered_map = std::map<std::string, T, std::less<>>;
+
+template<class T>
 using string_ordered_multimap = std::multimap<std::string, T, std::less<>>;
 
 template<class T>
