@@ -68,6 +68,7 @@ std::shared_ptr<Weapon> Weapon::loadWeapon(const std::filesystem::path& fileName
 
 	const auto weaponName = file->readConfigLine("REALNAME", " "sv);
 	auto weaponImage = file->readConfigLine("IMAGE", " "sv);
+	const auto bytecodeFile = file->readConfigLine("BYTECODE", " "sv);
 	const auto weaponScript = file->readConfigSection("SCRIPT", "SCRIPTEND");
 	file->close();
 
@@ -81,6 +82,40 @@ std::shared_ptr<Weapon> Weapon::loadWeapon(const std::filesystem::path& fileName
 
 	// Create the weapon.
 	auto weapon = std::make_shared<Weapon>(weaponName.value(), weaponImage.value_or(""s), weaponScript.value_or(""s));
+	if (bytecodeFile.has_value() && server->hasNPCServer())
+	{
+		auto bfile = server->getFileSystemServer().openi(fs::FileCategory::FILE, bytecodeFile.value_or(""s));
+		if (auto gs2 = server->getNPCServer()->gs2.lock(); gs2 != nullptr && bfile != nullptr && bfile->opened())
+		{
+			weapon->m_bytecodeFile = bfile->filePath();
+
+			ScriptExecutionContext scriptContext{.engine = gs2.get()};
+			std::vector<uint8_t> bytecode = bfile->readRaw();
+
+			// Strip the header from the bytecode.
+			if (bytecode.size() > 8)
+			{
+				if (std::string_view bytecodeType{reinterpret_cast<const char*>(bytecode.data()) + 2, 6}; bytecodeType == "weapon")
+				{
+					// Erase the header.
+					bfile->setStreamPosition(0);
+					const auto length = bfile->readPackedIntegral<2>();
+					if (bytecode.size() - 2 >= length)
+						bytecode.erase(bytecode.begin(), bytecode.begin() + length + 2);
+					else
+						bytecode.clear();
+				}
+			}
+
+			// Wrap the bytecode.
+			auto wrapper = std::make_any<std::vector<uint8_t>>(std::move(bytecode));
+			scriptContext.script = std::make_shared<std::any>(std::move(wrapper));
+			weapon->m_script.setClientCompiledScript(std::make_shared<ScriptExecutionContext>(std::move(scriptContext)));
+
+			// Generate the header.
+			weapon->generateScriptHeader();
+		}
+	}
 
 	// Check for script limits.
 	if (const auto& script = weapon->getScript(); script.getClientSideByteCode().empty() && script.getClientSideSource().length() > 0x705F)
@@ -129,6 +164,8 @@ bool Weapon::saveWeapon()
 	file->writeLine("GRAWP001");
 	file->writeConfigLine("REALNAME"sv, name);
 	file->writeConfigLine("IMAGE"sv, image);
+	if (!m_bytecodeFile.empty())
+		file->writeConfigLine("BYTECODE"sv, m_bytecodeFile.filename().string());
 
 	// Write the script.
 	const auto& originalSource = m_script.getOriginalSource();

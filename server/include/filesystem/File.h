@@ -208,6 +208,15 @@ public:
 	/// @return The file contents.
 	virtual std::vector<char> read(std::size_t count);
 
+	/// @brief Reads the full file.
+	/// @return The file contents.
+	virtual std::vector<uint8_t> readRaw();
+
+	/// @brief Reads part of a file.
+	/// @param count How many bytes to read.
+	/// @return The file contents.
+	virtual std::vector<uint8_t> readRaw(std::size_t count);
+
 	/// @brief Reads part of a file as a string.
 	/// @param count How many bytes to read.
 	/// @return The file contents.
@@ -317,7 +326,7 @@ inline auto File::readPackedIntegral() const
 	auto readAndApply = [&](const size_t N)
 	{
 		m_inputStream->read(&byte, 1);
-		result |= (static_cast<Type>(static_cast<uint8_t>(byte - 32)) << ((N - 1) * 7));
+		result |= (static_cast<Type>(static_cast<uint8_t>(byte - 32)) << ((C - N) * 7));
 	};
 
 	readAndApply(1);

@@ -222,6 +222,37 @@ std::vector<char> File::read(const std::size_t count)
 	return result;
 }
 
+std::vector<uint8_t> File::readRaw()
+{
+	if (!opened() || finishedReading())
+		return {};
+
+	// Seek to the end and get the file size.
+	m_inputStream->seekg(0, std::ios::end);
+	const auto size = m_inputStream->tellg();
+
+	// Seek to the start and read into the vector.
+	std::vector<uint8_t> result(static_cast<size_t>(size));
+	m_inputStream->seekg(0);
+	m_inputStream->read(reinterpret_cast<char*>(result.data()), size);
+	return result;
+}
+
+std::vector<uint8_t> File::readRaw(const std::size_t count)
+{
+	if (!opened() || finishedReading())
+		return {};
+
+	std::vector<uint8_t> result(count);
+	if (count > 0)
+	{
+		m_inputStream->read(reinterpret_cast<char*>(result.data()), static_cast<std::streamsize>(count));
+		const auto amount = m_inputStream->gcount();
+		result.resize(static_cast<size_t>(amount));
+	}
+	return result;
+}
+
 std::string File::readChars(const std::size_t count)
 {
 	if (!opened() || finishedReading())

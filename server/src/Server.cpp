@@ -770,6 +770,8 @@ void Server::loadServerFileSystem()
 		m_fsServer.addFoldersConfigEntry(fs::FileCategory::SCRIPTCLASS, "scripts/*.txt");
 		m_fsServer.addFoldersConfigEntry(fs::FileCategory::TRANSLATION, "translations/*");
 		m_fsServer.addFoldersConfigEntry(fs::FileCategory::WEAPON, "weapons/weapon*.txt");
+		m_fsServer.addFoldersConfigEntry(fs::FileCategory::WEAPON, "weapons/*/weapon*.txt");
+		m_fsServer.addFoldersConfigEntry(fs::FileCategory::FILE, "weapons/*.gs2bc");
 		m_fsServer.bind("accounts"s, "config"s, "npcs"s, "scripts"s, "translations"s, "weapons"s);
 		m_fsServer.bindSingleFile("serverflags.txt");
 	}

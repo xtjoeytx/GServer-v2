@@ -82,6 +82,7 @@ protected:
 	uint32_t m_encryptedChecksum = 0;
 	std::string m_header;
 	std::string m_headerWithCRC;
+	std::filesystem::path m_bytecodeFile;
 
 	mutable std::vector<std::pair<EventHandle, std::weak_ptr<ScriptClass>>> m_joinedClasses;
 };
