@@ -1460,9 +1460,9 @@ void Player::constructScriptParameters()
 		}
 	});
 
-	bind::bindPropertyAsReadOnly(scriptParameters, bind::ManuallyDefinedProperty<double>{
+	bind::bindPropertyAsReadOnly(scriptParameters, bind::ManuallyDefinedProperty<bool>{
 		.name = "trial"sv,
-		.getter = [this](std::optional<size_t>) -> GameValueVariantForGetter { return isGuest() ? 1.0 : 0.0; }
+		.getter = [this](std::optional<size_t>) -> GameValueVariantForGetter { return isGuest(); }
 	});
 
 	bind::bindPropertyAsReadWrite(scriptParameters, bind::DivideByIntegralProperty{.name = "hearts"sv, .modTime = std::ref(modTime[PROPID(PlayerProp::HALFHEARTS)]), .value = std::ref(account.character.hitpointsInHalves), .factor = 2});
