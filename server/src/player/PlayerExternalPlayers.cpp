@@ -255,6 +255,7 @@ std::shared_ptr<Player> Player::addExternalPlayer(const std::string_view serverN
 	{
 		auto newId = m_externalPlayerIdGenerator.getAvailableId();
 		externalPlayer = std::make_shared<Player>(nullptr, newId);
+		externalPlayer->account.loadOnly = true;
 		m_externalPlayers[newId] = externalPlayer;
 		m_server->getAccountLoader().loadAccount(accountName, externalPlayer->account);
 		externalPlayer->setId(newId);
