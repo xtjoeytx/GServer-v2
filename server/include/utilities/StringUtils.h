@@ -611,12 +611,12 @@ auto wrapQuotes(StringViewIshVariant auto const& str)
 	return str;
 }
 
-/// @brief Wraps a string in quotes if it contains a comma, otherwise returns the string as is.
+/// @brief Wraps a string in quotes if it contains a comma or space, otherwise returns the string as is.
 /// @param str The input string to potentially wrap in quotes.
 /// @return A reference to the input string, potentially modified to be wrapped in quotes.
 inline std::string& wrapQuotesMutate(std::string& str)
 {
-	if (str.find(',') != std::string_view::npos)
+	if (str.find(',') != std::string_view::npos || str.find(' ') != std::string_view::npos)
 	{
 		string::replaceMutate(str, "\"", "\"\"");
 		str += '\"';

@@ -1150,7 +1150,7 @@ void fn_deletestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& ar
 		list.erase(it);
 
 		// Write it back.
-		value.value().get() = string::toCSV(list);
+		value.value().get() = string::toCSV(list, true);
 	}
 }
 
@@ -1595,7 +1595,7 @@ void fn_insertstring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& ar
 		}
 
 		// Write it back.
-		value.value().get() = string::toCSV(list);
+		value.value().get() = string::toCSV(list, true);
 	}
 }
 
@@ -2032,7 +2032,7 @@ void fn_removestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& ar
 		const auto text = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[1]).value_or("");
 		std::erase(list, text);
 
-		value.value().get() = string::toCSV(list);
+		value.value().get() = string::toCSV(list, true);
 	}
 }
 
@@ -2077,7 +2077,7 @@ void fn_replacestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& a
 		else
 			list.at(index) = text;
 
-		value.value().get() = string::toCSV(list);
+		value.value().get() = string::toCSV(list, true);
 	}
 }
 
