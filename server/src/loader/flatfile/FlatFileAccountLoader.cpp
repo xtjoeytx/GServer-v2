@@ -634,6 +634,8 @@ bool FlatFileAccountLoader::loadAccount(const std::string_view accountName, Acco
 			account.character.localPixelX = static_cast<int16_t>(settings.get<float>("startx").value_or(30.0f) * 16);
 		if (settings.exists("starty"))
 			account.character.localPixelY = static_cast<int16_t>(settings.get<float>("starty").value_or(30.5f) * 16);
+		if (settings.exists("startap"))
+			account.character.ap = std::clamp(static_cast<uint8_t>(settings.get<float>("startap").value_or(0.0f)), 0_ui8, 100_ui8);
 
 		// Save our account now and add it to the file system.
 		if (!account.loadOnly)

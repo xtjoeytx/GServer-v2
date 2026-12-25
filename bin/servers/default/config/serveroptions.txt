@@ -4,6 +4,7 @@
 #startlevel = onlinestartlocal.nw
 #startx = 30
 #starty = 30.5
+#startap = 50
 
 # Specifies where players go when they say "unstick me".
 unstickmelevel = onlinestartlocal.nw
@@ -383,9 +384,6 @@ allowguestaccountconversion = true
 
 # Selects whether to disable adding of Bombs, Arrows, and Explosions for Trial accounts.
 # limitfreeplayers2 = false
-
-# How much AP new accounts are given (just update the defaultaccount).
-# startap = 50
 
 # Loads translations into the server for server-side translations.
 # translatedlanguages = en,dn
