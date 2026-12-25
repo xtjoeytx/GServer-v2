@@ -345,6 +345,19 @@ Triggers on an NPC when a player touches some other NPC.
 Triggers when a player sends a private message to the NPC-Server player.
 
 ---
+## receivetext
+
+> introduced: 4.0<br>
+> scope: 🧑 💻 client and server<br>
+> gs2emu serverside: ✅<br>
+> official serverside: ✅<br>
+> executed on: 🤖 npc<br>
+
+Triggers when an NPC (or client weapon) receives information requested via [requesttext](scripting-gs1-commands.md#requesttext) or [sendtext](scripting-gs1-commands.md#sendtext).
+
+The received text lines are stored in the [#p(index)](scripting-gs1-messagecodes.md#p) message codes and the amount of lines is stored in [paramscount](scripting-gs1-variables.md#triggeraction).
+
+---
 ## rcchat
 
 > introduced: -<br>

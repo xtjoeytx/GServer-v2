@@ -61,10 +61,10 @@ public:
 	void addPlayer(const std::shared_ptr<Player>& player);
 	void deletePlayer(const std::shared_ptr<Player>& player);
 	void sendPlayers();
-	void handleText(const CString& data);
-	void sendText(const CString& data);
-	void sendText(const std::vector<CString>& stringList);
-	void sendTextForPlayer(const std::shared_ptr<Player>& player, const CString& data);
+
+	void requestText(const ScriptObject& source, std::string_view caller, std::string_view type, std::string_view option);
+	void sendText(const ScriptObject& source, std::string_view caller, std::string_view type, std::string_view option, std::string_view params);
+	void sendTextLegacy(std::string_view caller, std::string_view type, std::string_view option, std::string_view params);
 
 	void sendLoginPacketForPlayer(const std::shared_ptr<Player>& player, const CString& password, const CString& identity);
 
@@ -106,6 +106,8 @@ public:
 	void msgSVI_SENDTEXT(CString& pPacket);
 	void msgSVI_PMPLAYER(CString& pPacket);
 	void msgSVI_ASSIGNPCID(CString& pPacket);
+	void msgSVI_RECEIVETEXT(CString& pPacket);
+	void msgSVI_REGISTERV4REPLY(CString& pPacket);
 
 protected:
 	Server* m_server = nullptr;

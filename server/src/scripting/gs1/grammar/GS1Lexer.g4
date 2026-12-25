@@ -174,6 +174,7 @@ PrototypeList registeredCommands =
     {"putnpc"sv,                "FFRR"sv},      // QQRR (FFRR in 1.x clients)
     {"putnpc2"sv,               "RRS"sv},       // RRS
     {"putobject"sv,             "SRR"sv},       // ORR
+    {"requesttext"sv,           "SS"sv},
     {"reducebombs"sv,           "R"sv},
     {"reducedarts"sv,           "R"sv},
     {"reducerupees"sv,          "R"sv},
@@ -199,6 +200,7 @@ PrototypeList registeredCommands =
     {"say2"sv,                  "S"sv},         // S
     {"sendpm"sv,                "S"sv},         // S
     {"sendrpgmessage"sv,        "S"sv},         // S
+    {"sendtext"sv,              "SSS"sv},
     {"sendtonc"sv,              "S"sv},         // S
     {"sendtorc"sv,              "S"sv},         // S
     {"serverwarp"sv,            "S"sv},         // S

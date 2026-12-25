@@ -79,7 +79,13 @@ public:
 
 public:
 	std::shared_ptr<NPC> getNPC(NPCID id) const;
+
+	/// @brief Finds an NPC by name.
+	/// @details Only database NPCs can be found by name.  Level NPCs are excluded.
+	/// @param name The name of the NPC
+	/// @return A shared pointer to the NPC.
 	std::shared_ptr<NPC> getNPCByName(const std::string& name);
+
 	std::shared_ptr<NPC> addNPC(std::string_view image, std::string_view script, const std::shared_ptr<Level>& level, const TilePosition& location, std::string_view type = NPCTYPE_LOCAL);
 	std::shared_ptr<NPC> addNPC(std::string_view name, NPCID id, std::string_view type, std::string_view scripter, const std::shared_ptr<Level>& level, const TilePosition& location);
 	std::shared_ptr<NPC> addNPCFromFile(const std::filesystem::path& filePath);
@@ -160,6 +166,13 @@ inline std::shared_ptr<T> NPCServer::getPlayer(const PlayerID id) const
 		if constexpr (std::same_as<T, PlayerNPCServer>)
 			return m_npcServerPlayer;
 		return std::dynamic_pointer_cast<T>(m_npcServerPlayer);
+	}
+
+	// Check for external players known by the NPC-server.
+	if (id >= PLAYERID_GEN_EXTERNAL)
+	{
+		if (const auto player = m_npcServerPlayer->getExternalPlayer(id, true); player != nullptr)
+			return std::dynamic_pointer_cast<T>(player);
 	}
 
 	const auto iter = m_playerList.find(id);

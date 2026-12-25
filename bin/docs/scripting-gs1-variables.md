@@ -8,10 +8,10 @@ The `scope` can be one or both of clientside 🧑 and serverside 💻.
 ---
 ## Triggeraction
 
-| Variable     | Introduced  | Scope  | Description                                                                                                                                                                                                                            |
-|--------------|-------------|--------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| actionplayer | 2.03        | 🧑💻   | The player who initiated the triggeraction event.                                                                                                                                                                                      |
-| paramscount  | 2.03        | 🧑💻   | The number of parameters passed along with the [triggeraction](scripting-gs1-events.md#triggeraction-events) event.  Also used by [callnpc](scripting-gs1-commands.md#callnpc) and [callweapon](scripting-gs1-commands.md#callweapon). |
+| Variable     | Introduced | Scope | Description                                                                                                                                                                                                                                                                                                                                   |
+|--------------|------------|-------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| actionplayer | 2.03       | 🧑💻  | The player who initiated the triggeraction event.                                                                                                                                                                                                                                                                                             |
+| paramscount  | 2.03       | 🧑💻  | The number of parameters passed along with the [triggeraction](scripting-gs1-events.md#triggeraction-events) event.  Also used by [callnpc](scripting-gs1-commands.md#callnpc), [callweapon](scripting-gs1-commands.md#callweapon), [requesttext](scripting-gs1-commands.md#requesttext), and [sendtext](scripting-gs1-commands.md#sendtext). |
 
 ---
 ## Tokenize
@@ -606,9 +606,9 @@ See: [Tile types](tileset.md#tile-types)
 
 Note 1:
 > Layer 1 is difficult to get back to without knowing how.
-The **newworld** only [drawovertrees](scripting-gs1-commands.md#drawovertrees) command was probably intended to do this, and was often cited,
-but this command does nothing in the normal game client.  **gs2emu** supports it serverside as a convenience.
-The normal way to get back to layer 1 is by using the [blockagain](scripting-gs1-commands.md#blockagain) command.
+> The **newworld** only [drawovertrees](scripting-gs1-commands.md#drawovertrees) command was probably intended to do this, and was often cited,
+> but this command does nothing in the normal game client.  **gs2emu** supports it serverside as a convenience.
+> The normal way to get back to layer 1 is by using the [blockagain](scripting-gs1-commands.md#blockagain) command.
 
 Note 2:
 > Layer 4 can be accessed by using the [changeimgvis](scripting-gs1-commands.md#changeimgvis) command on a [showimg](scripting-gs1-commands.md#showimg) image.

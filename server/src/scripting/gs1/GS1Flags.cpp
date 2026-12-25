@@ -235,10 +235,6 @@ void setOtherFlags(const ScriptEvent& event, const ScriptObject& source, GameVar
 
 	// playerswimming
 	variableStore.add("playerswimming", player != nullptr && level != nullptr && inList(level->getTileTypeAt(player->getGlobalPosition().translate(24, 32)), tileset::TileType::WATER, tileset::TileType::LAVA));
-
-	/* Older flags:
-	* 'gotbow' and 'gotsword' are older pre-1.3 flags.
-	*/
 }
 
 ///////////////////////////////////////////////////////////////////////////////

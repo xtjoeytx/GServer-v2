@@ -51,6 +51,7 @@
 #include <utilities/generator/IdGenerator.h>
 #include <utilities/generator/TimeoutGenerator.h>
 #include <utilities/manager/ResourceManager.h>
+#include <utilities/manager/ServiceManager.h>
 
 ///////////////////////////////////////////////////////////////////////////////
 namespace preagonal
@@ -281,6 +282,7 @@ public:
 	auto& getPlayerIdGenerator() { return m_playerIdGenerator; }
 	auto& getPlayerList() { return m_playerList; }
 	auto& getServerList() { return m_serverlist; }
+	auto& getServiceManager() { return m_serviceManager; }
 	auto& getSettings() { return m_settings; }
 	auto& getSocketManager() { return m_sockManager; }
 	auto& getTriggerDispatcher() { return m_triggerActionDispatcher; }
@@ -499,6 +501,7 @@ private:
 	WordFilter m_wordFilter;
 	AnimationManager m_animationManager;
 	PackageManager m_packageManager;
+	ServiceManager m_serviceManager;
 	CString m_allowedVersionString, m_name, m_serverMessage;
 	std::string m_overrideIp, m_overrideLocalIp, m_overridePort, m_overrideInterface;
 	std::vector<CString> m_allowedVersions, m_foldersConfig, m_ipBans;

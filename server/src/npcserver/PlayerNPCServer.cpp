@@ -54,7 +54,13 @@ void PlayerNPCServer::sendPrivateMessage(const PlayerID from, std::string_view m
 		"#bMass message:#b"sv,
 	};
 
-	if (const auto player = m_server->getPlayer(from); player != nullptr)
+	PlayerPtr player = nullptr;
+	if (from >= PLAYERID_GEN_EXTERNAL)
+		player = getExternalPlayer(from, true);
+	else
+		player = m_server->getPlayer(from);
+
+	if (player != nullptr)
 	{
 		if (!privateMessage.empty())
 			player->sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)m_id << player->translate(privateMessage));

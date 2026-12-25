@@ -138,6 +138,7 @@ static void fn_removeitem(GS1Visitor* visitor, const std::vector<GS1ScriptValue*
 static void fn_removestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_removeweapon(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_replacestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
+static void fn_requesttext(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_saveinfo(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_savelog(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_savelog2(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
@@ -145,6 +146,7 @@ static void fn_say(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& argu
 static void fn_say2(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_sendpm(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_sendrpgmessage(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
+static void fn_sendtext(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_sendtonc(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_sendtorc(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
 static void fn_serverwarp(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments);
@@ -300,6 +302,7 @@ static BuiltInCommandHandleMap GenerateMap()
 		{hash("removestring"), &fn_removestring},
 		{hash("removeweapon"), &fn_removeweapon},
 		{hash("replacestring"), &fn_replacestring},
+		{hash("requesttext"), &fn_requesttext},
 		{hash("saveinfo"), &fn_saveinfo},
 		{hash("savelog"), &fn_savelog},
 		{hash("savelog2"), &fn_savelog2},
@@ -307,6 +310,7 @@ static BuiltInCommandHandleMap GenerateMap()
 		{hash("say2"), &fn_say2},
 		{hash("sendpm"), &fn_sendpm},
 		{hash("sendrpgmessage"), &fn_sendrpgmessage},
+		{hash("sendtext"), &fn_sendtext},
 		{hash("sendtonc"), &fn_sendtonc},
 		{hash("sendtorc"), &fn_sendtorc},
 		{hash("serverwarp"), &fn_serverwarp},
@@ -2081,6 +2085,21 @@ void fn_replacestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& a
 	}
 }
 
+// requesttext keyword,request;
+// Sends a request to the server with the specified keyword and request string.
+void fn_requesttext(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments)
+{
+	if (arguments.size() != 2)
+		throw std::invalid_argument("invalid arguments: requesttext type,option");
+
+	const auto type = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[0]).value_or("");
+	const auto option = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[1]).value_or("");
+
+	const auto [sourceId, sourceType] = visitor->getOriginalSource();
+	if (const auto server = BabyDI::Get<Server>(); server != nullptr && sourceType == ScriptObjectType::NPC)
+		server->getServiceManager().requestText(source::FromPlayer(NPCServerPlayerID), string::to_string(sourceId), type, option);
+}
+
 // saveinfo key,value;
 // Saves information to the database.
 // Was only used for the Graal2001 server, and only for a limited time.
@@ -2170,8 +2189,14 @@ void fn_sendpm(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& argument
 	{
 		const auto message = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[0]).value_or("");
 		const auto server = BabyDI::Get<Server>();
-		if (const auto player = server->getNPCServer()->getPlayer(source.value().first); player != nullptr)
-			player->sendPrivateMessage(NPCServerPlayerID, message);
+		const auto npcserver = server->getNPCServer();
+		if (const auto player = npcserver->getPlayer(source.value().first); player != nullptr)
+		{
+			if (source.value().first >= PLAYERID_GEN_EXTERNAL)
+				npcserver->getPlayerNPCServer()->sendPrivateMessageToExternalPlayer(player->getServerName(), player->account.name, message);
+			else
+				player->sendPrivateMessage(NPCServerPlayerID, message);
+		}
 	}
 }
 
@@ -2189,6 +2214,22 @@ void fn_sendrpgmessage(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& 
 		if (const auto player = server->getNPCServer()->getPlayer<PlayerClient>(source.value().first); player != nullptr)
 			player->sendRPGMessage(message);
 	}
+}
+
+// sendtext keyword,request,params;
+// Sends a request to the server with the specified keyword, request string, and parameters.
+void fn_sendtext(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments)
+{
+	if (arguments.size() != 3)
+		throw std::invalid_argument("invalid arguments: sendtext type,option,params");
+
+	const auto type = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[0]).value_or("");
+	const auto option = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[1]).value_or("");
+	const auto params = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[2]).value_or("");
+
+	const auto [sourceId, sourceType] = visitor->getOriginalSource();
+	if (const auto server = BabyDI::Get<Server>(); server != nullptr && sourceType == ScriptObjectType::NPC)
+		server->getServiceManager().sendText(source::FromPlayer(NPCServerPlayerID), string::to_string(sourceId), type, option, params);
 }
 
 // sendtonc message;

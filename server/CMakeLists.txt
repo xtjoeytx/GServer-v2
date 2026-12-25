@@ -72,6 +72,11 @@ set(
 	"include/player/PlayerNC.h"
 	"include/player/PlayerProps.h"
 	"include/player/PlayerRC.h"
+	"include/service/IRCService.h"
+	"include/service/IService.h"
+	"include/service/ListerService.h"
+	"include/service/PackageService.h"
+	"include/service/PMService.h"
 	"include/scripting/GS2ScriptManager.h"
 	"include/scripting/IScriptEngine.h"
 	"include/scripting/ScriptClass.h"
@@ -103,6 +108,7 @@ set(
 	"include/utilities/manager/GuildManager.h"
 	"include/utilities/manager/ITranslationManager.h"
 	"include/utilities/manager/ResourceManager.h"
+	"include/utilities/manager/ServiceManager.h"
 	"include/utilities/manager/TranslationManagerClassic.h"
 	"include/utilities/manager/TranslationManagerModern.h"
 	"include/utilities/std/generator.h"
@@ -151,6 +157,10 @@ set(
 	"src/player/packets/PlayerClientPackets.cpp"
 	"src/player/packets/PlayerNCPackets.cpp"
 	"src/player/packets/PlayerRCPackets.cpp"
+	"src/service/IRCService.cpp"
+	"src/service/ListerService.cpp"
+	"src/service/PackageService.cpp"
+	"src/service/PMService.cpp"
 	"src/scripting/GS2ScriptManager.cpp"
 	"src/scripting/ScriptClass.cpp"
 	"src/scripting/ScriptContainers.cpp"
@@ -171,6 +181,7 @@ set(
 	"src/utilities/Settings.cpp"
 	"src/utilities/StringUtils.cpp"
 	"src/utilities/manager/GuildManager.cpp"
+	"src/utilities/manager/ServiceManager.cpp"
 	"src/utilities/manager/TranslationManagerClassic.cpp"
 	"src/utilities/manager/TranslationManagerModern.cpp"
 )
@@ -267,7 +278,7 @@ endif()
 FetchContent_Declare(gs2lib
 	GIT_REPOSITORY https://xtjoeytx@bitbucket.org/xtjoeytx/gs2lib.git
 	GIT_SHALLOW    OFF
-	GIT_TAG        9bc1a0fca41ed85c5047cdb7a40a16ae7fcc97ec
+	GIT_TAG        4e591d1b0673b6bf259ea528a6d417b5e98e58c1
 	#URL "${PROJECT_SOURCE_DIR}/../gs2lib"
 )
 FetchContent_MakeAvailable(gs2lib)

@@ -342,6 +342,9 @@ public:
 	std::pair<bool, bool> sendFile(const std::filesystem::path& file, PacketQueue channel = PacketQueue::FILE);
 	void setReceivedBuffer(const CString& buffer) { m_recvBuffer = buffer; }
 
+	// Misc functions.
+	void disconnect(std::string_view message = ""sv);
+
 	// Type of player
 	bool isAdminIp() const;
 	bool isStaff() const;
@@ -354,9 +357,9 @@ public:
 	bool isHiddenClientType() const { return (m_type & PLTYPE_NONITERABLE) != 0; }
 	bool isLoaded() const { return m_loaded; }
 	bool isGuest() const { return account.loadOnly && account.communityName == "guest"; }
+	bool isExternal() const { return m_externalPlayerCategory != ENUM(PlayerListCategory::PLAYERLIST) || m_id >= PLAYERID_GEN_EXTERNAL; }
 	int getType() const { return m_type; }
 	void setType(const int val) { m_type = val; }
-	void setExternal(const bool val) { m_isExternal = val; }
 
 	bool addWeapon(LevelItemType defaultWeapon);
 	bool addWeapon(std::string_view name);
@@ -367,22 +370,29 @@ public:
 	void synchronizeWeapons(const std::vector<std::string>& weapons);
 
 	std::string translate(std::string_view key) const;
-
 	virtual void sendPrivateMessage(PlayerID from, std::string_view message);
 
-	// Misc functions.
-	void disconnect(std::string_view message = ""sv);
+	// External playerlist servers.
+	uint8_t getExternalPlayerCategory() const { return m_externalPlayerCategory; }
+	void setExternalPlayerCategory(const PlayerListCategory val);
+	void addExternalServer(std::string_view server);
+	void removeExternalServer(std::string_view server);
+	void setExternalServerPlayers(std::string_view serverName, std::string_view csvPlayerList);
+	void updateExternalPlayer(std::string_view serverName, std::string_view accountName, std::string_view nickName);
+	void sendPrivateMessageToExternalPlayer(std::string_view serverName, std::string_view externalAccount, std::string_view message) const;
+	[[a::inline]] std::vector<std::string>& getExternalServerList();
 
-	bool addPMServer(const CString& option);
-	bool remPMServer(const CString& option);
-	bool inChatChannel(const std::string& channel) const;
-	bool addChatChannel(const std::string& channel);
-	bool removeChatChannel(const std::string& channel);
-	bool updatePMPlayers(const CString& servername, const CString& players);
-	bool pmExternalPlayer(const CString& servername, const CString& externalAccount, const CString& pmMessage) const;
-	std::vector<CString> getPMServerList();
-	std::shared_ptr<Player> getExternalPlayer(const PlayerID id, bool includeRC = true) const;
-	std::shared_ptr<Player> getExternalPlayer(const CString& externalAccountName, bool includeRC = true) const;
+	// External IRC.
+	void addChatChannel(std::string_view channel);
+	void removeChatChannel(std::string_view channel);
+	void addChatChannelUser(std::string_view channel, std::string_view accountName, std::string_view nickName);
+	void removeChatChannelUser(std::string_view channel, std::string_view accountName);
+
+	std::shared_ptr<Player> addExternalPlayer(std::string_view serverName, std::string_view accountName, std::string_view nickName, const std::optional<std::string_view>& headImage, PlayerListCategory category);
+	std::shared_ptr<Player> getExternalPlayer(PlayerID id, bool includeRC = true) const;
+	std::shared_ptr<Player> getExternalServerPlayer(std::string_view serverName, std::string_view externalAccountName, bool includeRC = true) const;
+	std::shared_ptr<Player> getExternalChatPlayer(std::string_view serverName, std::string_view externalAccountName) const;
+	[[a::inline]] auto& getExternalPlayerList();
 
 public:
 	Account account;
@@ -487,7 +497,6 @@ protected:
 	std::string m_serverName;
 	uint8_t m_statusMsg = 0;
 	uint8_t m_additionalFlags = 0;
-	std::set<std::string> m_channelList;
 	clock::time_point m_lastData;
 	uint8_t m_encryptionKey = 0;
 	int64_t m_accountIp = 0;
@@ -500,17 +509,16 @@ protected:
 
 	uint8_t m_horseBombCount = 0;
 	uint8_t m_carrySprite = 0xFF;
-	PlayerListCategory m_playerListCategory = PlayerListCategory::PLAYERLIST;
 	NPCID m_attachNPC = 0;
 	NPCID m_carryNPC = 0;
 	std::array<uint8_t, 5> m_effectColors{0, 0, 0, 0, 0};
 
-	std::vector<CString> m_privateMessageServerList;
+	uint8_t m_externalPlayerCategory = ENUM(PlayerListCategory::PLAYERLIST);
+	std::vector<std::string> m_externalServerList;
 	std::unordered_map<PlayerID, std::shared_ptr<Player>> m_externalPlayers;
 	IdGenerator<PlayerID> m_externalPlayerIdGenerator{PLAYERID_GEN_EXTERNAL};
 
 	bool m_loaded = false;
-	bool m_isExternal = false;
 	CString m_npcserverPort;
 	CString m_guild;
 
@@ -667,23 +675,6 @@ inline MapPosition Player::getMapPosition() const noexcept
 	return MapPosition{account.character.mapX, account.character.mapY, 0};
 }
 
-inline bool Player::inChatChannel(const std::string& channel) const
-{
-	return m_channelList.contains(channel);
-}
-
-inline bool Player::addChatChannel(const std::string& channel)
-{
-	const auto res = m_channelList.insert(channel);
-	return res.second;
-}
-
-inline bool Player::removeChatChannel(const std::string& channel)
-{
-	m_channelList.erase(channel);
-	return false;
-}
-
 inline std::string_view Player::getLanguage() const
 {
 	return account.language;
@@ -796,7 +787,7 @@ inline bool Player::wasPropModified(const PlayerProp prop) const noexcept
 	DO(PlayerProp::X2, PropertyPixelCoordinate, account.character.localPixelX)                                                 \
 	DO(PlayerProp::Y2, PropertyPixelCoordinate, account.character.localPixelY)                                                 \
 	DO(PlayerProp::Z2, PropertyPixelCoordinateZ, account.character.localPixelZ)                                                \
-	DO(PlayerProp::PLAYERLISTCATEGORY, PropertyNumeric<GBYTE1>, (uint8_t)m_playerListCategory)                                 \
+	DO(PlayerProp::PLAYERLISTCATEGORY, PropertyNumeric<GBYTE1>, (uint8_t)m_externalPlayerCategory)                                 \
 	DO(PlayerProp::COMMUNITYNAME, PropertyString, account.communityName)                                                       \
 	DO(PlayerProp::GRALATS2, PropertyNumeric<GBYTE5>, account.character.gralats)
 
@@ -848,6 +839,18 @@ void Player::sendPropsFromResults(std::ranges::forward_range auto&& results)
 		send_results.emplace_back(r);
 
 	sendPropsFromResults(send_results);
+}
+
+//----------------------------
+
+inline std::vector<std::string>& Player::getExternalServerList()
+{
+	return m_externalServerList;
+}
+
+inline auto& Player::getExternalPlayerList()
+{
+	return m_externalPlayers;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

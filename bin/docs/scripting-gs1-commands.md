@@ -1573,6 +1573,22 @@ replacestring test,3,triumph!;
 ```
 
 ---
+## requesttext
+
+`requesttext keyword,request;`
+
+> introduced: 4.0<br>
+> scope: 🧑💻 clientside, serverside<br>
+> gs2emu serverside: ✅<br>
+> official serverside: ✅<br>
+
+Sends a text request to the server.  Usually used for getting information about something.
+
+A response is received with the [receivetext](scripting-gs1-events.md#receivetext) event.
+
+See: [sendtext](#sendtext).
+
+---
 ## resetfocus
 
 `resetfocus;`
@@ -1689,6 +1705,22 @@ with (getplayer(name)) {
 > official serverside: ✅<br>
 
 Sends the `text` to the player's F2 log window.
+
+---
+## sendtext
+
+`sendtext keyword,request,params;`
+
+> introduced: 4.0<br>
+> scope: 🧑💻 clientside, serverside<br>
+> gs2emu serverside: ✅<br>
+> official serverside: ✅<br>
+
+Sends a text request to the server.  Usually used for altering something.
+
+A response is received with the [receivetext](scripting-gs1-events.md#receivetext) event.
+
+See: [requesttext](#requesttext).
 
 ---
 ## sendtonc

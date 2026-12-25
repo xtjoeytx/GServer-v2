@@ -17,178 +17,276 @@ namespace preagonal
 {
 ///////////////////////////////////////////////////////////////////////////////
 
-std::vector<CString> Player::getPMServerList()
+void Player::setExternalPlayerCategory(const PlayerListCategory val)
 {
-	return m_privateMessageServerList;
+	m_externalPlayerCategory = ENUM(val);
+	if (val != PlayerListCategory::PLAYERLIST)
+		m_externalPlayerCategory |= ENUM(PlayerListCategory::EXTERNAL);
 }
 
-bool Player::addPMServer(const CString& option)
+void Player::addExternalServer(const std::string_view server)
 {
-	auto& list = m_server->getServerList();
+	if (std::ranges::contains(m_externalServerList, server))
+		return;
 
-	bool PMSrvExist = false;
-	for (auto& pmServer : m_privateMessageServerList)
-	{
-		if (pmServer == option)
-		{
-			PMSrvExist = true;
-			break;
-		}
-	}
-
-	if (!PMSrvExist)
-	{
-		m_privateMessageServerList.push_back(option);
-		list.sendPacket(CString() >> (char)SVO_REQUESTLIST >> (short)m_id << string::toCSVFromPack("GraalEngine"sv, "pmserverplayers"sv, option.toStringView()));
-		return true;
-	}
-	else
-		return false;
+	m_externalServerList.emplace_back(server);
 }
 
-bool Player::remPMServer(const CString& option)
+void Player::removeExternalServer(const std::string_view server)
 {
-	if (m_privateMessageServerList.empty())
-		return true;
+	if (!std::ranges::contains(m_externalServerList, server))
+		return;
 
-	if (!m_externalPlayers.empty())
+	// Iterate through the map, finding players in the server and removing them.
+	auto iter = m_externalPlayers.begin();
+	while (iter != m_externalPlayers.end())
 	{
-		// Check if a player has disconnected
-		// By value to keep a hold of the shared_ptr until the next iteration.
-		for (const auto& [externalId, externalPlayer] : m_externalPlayers)
+		if (const auto& [externalId, externalPlayer] = *iter; externalPlayer != nullptr)
 		{
-			if (option == externalPlayer->getServerName())
+			if (externalPlayer->getServerName() != server)
 			{
-				// Map iterators are valid after erase.
-				m_externalPlayers.erase(externalId);
-
-				if (isRC())
-					sendPacket(CString() >> (char)PLO_DELPLAYER >> externalId);
-				else
-					sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalId >> (char)PlayerProp::DISCONNECT);
+				++iter;
+				continue;
 			}
+
+			if (isRC())
+				sendPacket(CString() >> (char)PLO_DELPLAYER >> externalId);
+			else
+				sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalId >> (char)PlayerProp::DISCONNECT);
 		}
+
+		m_externalPlayerIdGenerator.freeId(iter->first);
+		iter = m_externalPlayers.erase(iter);
 	}
 
 	// Find the player and remove him.
-	std::erase(m_privateMessageServerList, option);
-
-	return true;
+	std::erase(m_externalServerList, server);
 }
 
-bool Player::updatePMPlayers(const CString& servername, const CString& players)
+void Player::setExternalServerPlayers(const std::string_view serverName, const std::string_view csvPlayerList)
 {
-	const auto players2 = players.tokenize("\n");
+	if (csvPlayerList.empty())
+		return;
 
-	if (!m_externalPlayers.empty())
+	auto players = string::fromCSV(csvPlayerList);
+	std::unordered_set<PlayerID> removedPlayers;
+
+	// Update existing players and mark ones that need to be removed.
+	for (const auto& [externalId, externalPlayer] : m_externalPlayers)
 	{
-		// Check if a player has disconnected
-		// By value to keep a hold of the shared_ptr until the next iteration.
-		for (const auto& [externalId, externalPlayer] : m_externalPlayers)
+		if (externalPlayer == nullptr || externalPlayer->getServerName() != serverName)
+			continue;
+
+		// Check if the player is in the list.
+		bool found = false;
+		for (auto iter = players.begin(); iter != players.end(); ++iter)
 		{
-			bool exist2 = false;
-			for (auto& p2 : players2)
+			std::string_view playerPair{*iter};
+			if (const auto accountName = string::extractCSVToken(playerPair); string::equalsi(externalPlayer->account.name, accountName))
 			{
-				CString tmpPlyr = p2.guntokenize();
-				CString accountName = tmpPlyr.readString("\n");
-				CString nick = tmpPlyr.readString("\n");
-				if (servername == externalPlayer->getServerName() && accountName == externalPlayer->account.name)
-				{
-					exist2 = true;
-					externalPlayer->setNick(CString() << nick << " (on " << servername << ")");
-				}
-			}
-			if (servername == externalPlayer->getServerName())
-			{
-				if (!exist2)
-				{
-					// Map iterators are valid after erase.
-					m_externalPlayers.erase(externalId);
-
-					if (isRC())
-						sendPacket(CString() >> (char)PLO_DELPLAYER >> externalId);
-					else
-						sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalId >> (char)PlayerProp::DISCONNECT);
-
-					//m_server->sendPacketTo(PLTYPE_ANYCLIENT, CString() >> (char)PLO_OTHERPLPROPS >> (short)id >> (char)PlayerProp::DISCONNECT, this);
-					//m_server->sendPacketTo(PLTYPE_ANYRC, CString() >> (char)PLO_DELPLAYER >> (short)id, this);
-				}
+				externalPlayer->setNick(CString() << string::extractCSVToken(playerPair) << " (on " << serverName << ")", true);
+				sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> (short)externalId >> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize());
+				players.erase(iter);
+				found = true;
+				break;
 			}
 		}
+		if (found) continue;
+
+		// The player is not known.
+		removedPlayers.emplace(externalId);
 	}
 
-	for (const auto& i : players2)
+	// Remove players.
+	for (const auto& externalId : removedPlayers)
 	{
-		CString tmpPlyr = i.guntokenize();
-		const CString accountName = tmpPlyr.readString("\n");
-		const CString nick = tmpPlyr.readString("\n");
+		if (isRC())
+			sendPacket(CString() >> (char)PLO_DELPLAYER >> externalId);
+		else
+			sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalId >> (char)PlayerProp::DISCONNECT);
 
-		bool exist = false;
-		if (!m_externalPlayers.empty())
-		{
-			for (const auto& externalPlayer : m_externalPlayers | std::views::values)
-			{
-				if (servername == externalPlayer->getServerName() && accountName == externalPlayer->account.name)
-				{
-					externalPlayer->setNick(CString() << nick << " (on " << servername << ")");
-					exist = true;
-				}
-			}
-		}
-
-		if (!exist)
-		{
-			// Get a free id to be assigned to the new player.
-			auto newId = m_externalPlayerIdGenerator.getAvailableId();
-			const auto tmpPlyr2 = std::make_shared<Player>(nullptr, newId);
-			m_externalPlayers[newId] = tmpPlyr2;
-			m_server->getAccountLoader().loadAccount(accountName.toString(), tmpPlyr2->account);
-			tmpPlyr2->account.name = accountName.toString();
-			tmpPlyr2->setServerName(servername);
-			tmpPlyr2->setExternal(true);
-			tmpPlyr2->setNick(CString() << nick << " (on " << servername << ")");
-			tmpPlyr2->setId(newId);
-		}
+		m_externalPlayerIdGenerator.freeId(externalId);
+		m_externalPlayers.erase(externalId);
 	}
 
-	if (!m_externalPlayers.empty())
+	// Add new players.
+	for (std::string_view playerPair : players)
 	{
-		for (auto& [externalId, externalPlayer] : m_externalPlayers)
-		{
-			if (isRC())
-			{
-				sendPacket(CString() >> (char)PLO_ADDPLAYER >> (short)externalId << externalPlayer->getProp<PlayerProp::ACCOUNTNAME>().serialize()
-					>> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize()
-					>> (char)PlayerProp::PLAYERLISTCATEGORY >> (char)PlayerListCategory::EXTERNAL);
-			}
-			else
-			{
-				sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> (short)externalId
-					>> (char)PlayerProp::ACCOUNTNAME << externalPlayer->getProp<PlayerProp::ACCOUNTNAME>().serialize()
-					>> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize()
-					>> (char)PlayerProp::PLAYERLISTCATEGORY >> (char)PlayerListCategory::EXTERNAL);
-			}
-		}
+		const auto accountName = string::extractCSVToken(playerPair);
+		const auto nickName = string::extractCSVToken(playerPair);
+		addExternalPlayer(serverName, accountName, nickName, std::nullopt, PlayerListCategory::EXTERNAL);
 	}
-
-	return true;
 }
 
-bool Player::pmExternalPlayer(const CString& servername, const CString& externalAccount, const CString& pmMessage) const
+void Player::updateExternalPlayer(const std::string_view serverName, const std::string_view accountName, const std::string_view nickName)
+{
+	auto iter = std::ranges::find_if(m_externalPlayers, [&serverName, &accountName](decltype(m_externalPlayers)::const_reference kvp)
+	{
+		return kvp.second->getServerName() == serverName && string::equalsi(kvp.second->account.name, accountName);
+	});
+
+
+	if (iter == m_externalPlayers.end())
+	{
+		addExternalPlayer(serverName, accountName, nickName, std::nullopt, PlayerListCategory::EXTERNAL);
+	}
+	else
+	{
+		const auto& [externalId, externalPlayer] = *iter;
+		externalPlayer->setNick(CString() << nickName << " (on " << serverName << ")");
+		sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> (short)externalId >> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize());
+	}
+}
+
+void Player::sendPrivateMessageToExternalPlayer(std::string_view serverName, std::string_view externalAccount, std::string_view message) const
 {
 	const auto output = string::toCSVFromPack(
-		servername.toStringView(),
+		serverName,
 		std::string_view{account.name},
 		std::string_view{account.character.nickName},
 		"GraalEngine"sv,
 		"pmplayer"sv,
-		externalAccount.toStringView(),
-		pmMessage.toStringView()
+		externalAccount
 	);
 
+	const auto convertedMessage = string::replace(message, "\n", "#b");
+	auto lines = string::splitByString(convertedMessage, "#b"sv, false);
+	const auto finalMessage = string::toCSV(lines, true);
+
 	auto& list = m_server->getServerList();
-	list.sendPacket(CString() >> (char)SVO_PMPLAYER >> (short)m_id << output);
-	return true;
+	list.sendPacket(CString() >> (char)SVO_PMPLAYER >> (short)m_id << output << "," << finalMessage);
+}
+
+// ---------------------------
+
+void Player::addChatChannel(const std::string_view channel)
+{
+	const auto channelAccount = std::format("irc:{}", channel);
+
+	// ReSharper disable once CppTooWideScopeInitStatement
+	const auto iter = std::ranges::find_if(m_externalPlayers, [&channelAccount](decltype(m_externalPlayers)::const_reference kvp) { return string::equalsi(kvp.second->account.name, channelAccount); });
+	if (iter != m_externalPlayers.end())
+	{
+		const auto& [externalId, channelPlayer] = *iter;
+		channelPlayer->setExternalPlayerCategory(PlayerListCategory::CHANNELOPEN);
+		sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> (short)externalId >> (char)PlayerProp::PLAYERLISTCATEGORY << channelPlayer->getProp<PlayerProp::PLAYERLISTCATEGORY>().serialize());
+	}
+}
+
+void Player::removeChatChannel(const std::string_view channel)
+{
+	const auto channelAccount = std::format("irc:{}", channel);
+	for (auto iter = m_externalPlayers.begin(); iter != m_externalPlayers.end();)
+	{
+		const auto& [externalId, externalPlayer] = *iter;
+		if (externalPlayer == nullptr || externalPlayer->getServerName() != channel)
+		{
+			++iter;
+			continue;
+		}
+
+		// Erase users in the channel.
+		if (externalPlayer->getExternalPlayerCategory() & ENUM(PlayerListCategory::CHANNELUSER))
+		{
+			if (isRC())
+				sendPacket(CString() >> (char)PLO_DELPLAYER >> externalId);
+			else
+				sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalId >> (char)PlayerProp::DISCONNECT);
+
+			m_externalPlayerIdGenerator.freeId(externalId);
+			iter = m_externalPlayers.erase(iter);
+			continue;
+		}
+
+		// Close the channel player.
+		externalPlayer->setExternalPlayerCategory(PlayerListCategory::CHANNELCLOSED);
+		sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalId >> (char)PlayerProp::PLAYERLISTCATEGORY << externalPlayer->getProp<PlayerProp::PLAYERLISTCATEGORY>().serialize());
+		++iter;
+	}
+}
+
+void Player::addChatChannelUser(const std::string_view channel, const std::string_view accountName, const std::string_view nickName)
+{
+	addExternalPlayer(channel, accountName, nickName, std::nullopt, PlayerListCategory::CHANNELUSER);
+}
+
+void Player::removeChatChannelUser(const std::string_view channel, const std::string_view accountName)
+{
+	for (const auto& externalPlayer : m_externalPlayers | std::views::values)
+	{
+		if (externalPlayer == nullptr || externalPlayer->getServerName() != channel)
+			continue;
+		if (!string::equalsi(externalPlayer->account.name, accountName))
+			continue;
+
+		if (isRC())
+			sendPacket(CString() >> (char)PLO_DELPLAYER >> externalPlayer->getId());
+		else
+			sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> externalPlayer->getId() >> (char)PlayerProp::DISCONNECT);
+
+		m_externalPlayerIdGenerator.freeId(externalPlayer->getId());
+		m_externalPlayers.erase(externalPlayer->getId());
+		break;
+	}
+}
+
+// ---------------------------
+
+std::shared_ptr<Player> Player::addExternalPlayer(const std::string_view serverName, const std::string_view accountName, const std::string_view nickName, const std::optional<std::string_view>& headImage, const PlayerListCategory category)
+{
+	PlayerPtr externalPlayer = nullptr;
+	if (category == PlayerListCategory::EXTERNAL)
+		externalPlayer = getExternalServerPlayer(serverName, accountName);
+	else externalPlayer = getExternalChatPlayer(serverName, accountName);
+
+	if (externalPlayer != nullptr)
+	{
+		externalPlayer->setServerName(serverName);
+		externalPlayer->setNick(std::format("{} (on {})", nickName, serverName));
+		CString packet = CString() >> (char)PLO_OTHERPLPROPS >> (short)externalPlayer->getId() >> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize();
+		if (headImage.has_value())
+		{
+			externalPlayer->setPropWith<PlayerProp::HEADIMAGE>(SetBy::SERVER, std::string{headImage.value()});
+			packet >> (char)PlayerProp::HEADIMAGE << externalPlayer->getProp<PlayerProp::HEADIMAGE>().serialize();
+		}
+		sendPacket(packet);
+	}
+	else
+	{
+		auto newId = m_externalPlayerIdGenerator.getAvailableId();
+		externalPlayer = std::make_shared<Player>(nullptr, newId);
+		m_externalPlayers[newId] = externalPlayer;
+		m_server->getAccountLoader().loadAccount(accountName, externalPlayer->account);
+		externalPlayer->setId(newId);
+		externalPlayer->setServerName(serverName);
+		externalPlayer->setExternalPlayerCategory(category);
+		externalPlayer->setNick(std::format("{} (on {})", nickName, serverName));
+		externalPlayer->account.name = accountName;
+		externalPlayer->account.communityName = accountName;
+		if (headImage.has_value())
+			externalPlayer->account.character.headImage = headImage.value();
+
+		// Send the props out.
+		if (isRC())
+		{
+			sendPacket(CString() >> (char)PLO_ADDPLAYER >> (short)externalPlayer->getId() << externalPlayer->getProp<PlayerProp::ACCOUNTNAME>().serialize()
+				>> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize()
+				>> (char)PlayerProp::HEADIMAGE << externalPlayer->getProp<PlayerProp::HEADIMAGE>().serialize()
+				>> (char)PlayerProp::COMMUNITYNAME << externalPlayer->getProp<PlayerProp::COMMUNITYNAME>().serialize()
+				>> (char)PlayerProp::PLAYERLISTCATEGORY << externalPlayer->getProp<PlayerProp::PLAYERLISTCATEGORY>().serialize());
+		}
+		else
+		{
+			sendPacket(CString() >> (char)PLO_OTHERPLPROPS >> (short)externalPlayer->getId()
+				>> (char)PlayerProp::ACCOUNTNAME << externalPlayer->getProp<PlayerProp::ACCOUNTNAME>().serialize()
+				>> (char)PlayerProp::NICKNAME << externalPlayer->getProp<PlayerProp::NICKNAME>().serialize()
+				>> (char)PlayerProp::HEADIMAGE << externalPlayer->getProp<PlayerProp::HEADIMAGE>().serialize()
+				>> (char)PlayerProp::COMMUNITYNAME << externalPlayer->getProp<PlayerProp::COMMUNITYNAME>().serialize()
+				>> (char)PlayerProp::PLAYERLISTCATEGORY << externalPlayer->getProp<PlayerProp::PLAYERLISTCATEGORY>().serialize());
+		}
+	}
+
+	return externalPlayer;
 }
 
 PlayerPtr Player::getExternalPlayer(const PlayerID id, const bool includeRC) const
@@ -201,17 +299,37 @@ PlayerPtr Player::getExternalPlayer(const PlayerID id, const bool includeRC) con
 	return externalPlayer;
 }
 
-PlayerPtr Player::getExternalPlayer(const CString& externalAccountName, const bool includeRC) const
+PlayerPtr Player::getExternalServerPlayer(const std::string_view serverName, const std::string_view externalAccountName, const bool includeRC) const
+{
+	for (const auto& externalPlayer : m_externalPlayers | std::views::values)
+	{
+		if (externalPlayer == nullptr || (!includeRC && externalPlayer->isControlClient()))
+			continue;
+		if (externalPlayer->getServerName() != serverName)
+			continue;
+		if (externalPlayer->getExternalPlayerCategory() != ENUM(PlayerListCategory::EXTERNAL))
+			continue;
+
+		// Compare account names and category.
+		if (string::equalsi(externalPlayer->account.name, externalAccountName))
+			return externalPlayer;
+	}
+	return nullptr;
+}
+
+PlayerPtr Player::getExternalChatPlayer(const std::string_view serverName, const std::string_view externalAccountName) const
 {
 	for (const auto& externalPlayer : m_externalPlayers | std::views::values)
 	{
 		if (externalPlayer == nullptr)
 			continue;
-		if (!includeRC && externalPlayer->isControlClient())
+		if (externalPlayer->getServerName() != serverName)
+			continue;
+		if (externalPlayer->getExternalPlayerCategory() == ENUM(PlayerListCategory::EXTERNAL))
 			continue;
 
 		// Compare account names.
-		if (string::equalsi(externalPlayer->account.name, externalAccountName.toString()))
+		if (string::equalsi(externalPlayer->account.name, externalAccountName))
 			return externalPlayer;
 	}
 	return nullptr;

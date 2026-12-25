@@ -61,6 +61,10 @@
 #include <scripting/ScriptClass.h>
 #include <scripting/ScriptContainers.h>
 #include <scripting/ScriptTypes.h>
+#include <service/IRCService.h>
+#include <service/ListerService.h>
+#include <service/PMService.h>
+#include <service/PackageService.h>
 #include <utilities/CommonTypes.h>
 #include <utilities/Extents.h>
 #include <utilities/Log.h>
@@ -144,10 +148,15 @@ Server::Server(CString pName)
 	m_npcIdGenerator.createSegment(NPCID_GEN_LOCAL);
 	m_npcIdGenerator.createSegment(NPCID_GEN_DATABASE);
 	m_npcIdGenerator.createSegment(NPCID_GEN_MANUAL);
-	//m_playerIdGenerator.createSegment(PLAYERID_GEN_EXTERNAL);
 
 	m_accountLoader = std::make_unique<FlatFileAccountLoader>();
 	m_npcLoader = std::make_unique<FlatFileNPCLoader>();
+
+	// Init services.
+	m_serviceManager.registerService(std::make_shared<service::IRCService>());
+	m_serviceManager.registerService(std::make_shared<service::ListerService>());
+	m_serviceManager.registerService(std::make_shared<service::PackageService>());
+	m_serviceManager.registerService(std::make_shared<service::PMService>());
 
 	// Init scripting variables.
 	initVariables();

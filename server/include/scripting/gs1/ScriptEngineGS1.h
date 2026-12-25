@@ -100,6 +100,7 @@ inline static const std::unordered_map<ScriptEventType, std::string_view> eventF
 	{ScriptEventType::TIMEOUT, "timeout"},
 	{ScriptEventType::PRIVATEMESSAGE, "pm"},
 	{ScriptEventType::MOVEMENTFINISHED, "movementfinished"},
+	{ScriptEventType::RECEIVETEXT, "receivetext"},
 	//
 	{ScriptEventType::SERVERLISTERCONNECT, "serverlisterconnect"}
 };

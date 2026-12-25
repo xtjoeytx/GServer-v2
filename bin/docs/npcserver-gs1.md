@@ -34,6 +34,7 @@ Reference: [GS1 Events](scripting-gs1-events.md)
       playerenters
       playerhurt
       playerhurted
+      playerkilled
       playerlaysitem
       playerleaves
       playerlogin
@@ -44,11 +45,12 @@ Reference: [GS1 Events](scripting-gs1-events.md)
       playertouchsother
       pm
       rcchat
+      receivetext
       serverlisterconnect
       timeout
       triggeraction events
       updategani
-      washit	(hitobjects)
+      washit
     * waspelt
       wasshot
       wasshooted
@@ -62,12 +64,7 @@ Reference: [GS1 Events](scripting-gs1-events.md)
     mouseup
     mousewheel
     playerendsreading
-    washit (sword)
     weaponfired
-
-Emulating `washit` on the server is too difficult and hacky due to the `replaceani` command.
-
-Instead, see: ["Emulating sword hits"](npcserver.md#emulating-sword-hits) in npcserver.md.
 
 ---
 ## Flags
@@ -88,6 +85,7 @@ Reference: [GS1 Flags](scripting-gs1-flags.md)
       carriesstone              - (beta 4)
       carriesvase               - (beta 4)
       compsdead                 - (beta 7)
+      explodedwithjolt          [GR]
     * gotaxe                    - (beta 5) to (1.38)
     * gotbomb                   - (beta 2) to (1.38)
     * gotbow                    - (beta 5) to (1.38)
@@ -126,13 +124,6 @@ Reference: [GS1 Flags](scripting-gs1-flags.md)
       visible                   - (beta 5)
       weaponsenabled            - (beta 5)
 
-#### Won't implement
-
-    * gotbombs <integer>        - (beta 2) to around (1.20) - npc takes >= bombs
-    * gotdarts <integer>        - (beta 2) to around (1.20) - npc takes >= darts
-    * gotrupees <integer>       - (beta 2) to around (1.20) - npc takes >= rupees
-    * isinguild <guild>         - (beta 5) to (beta 7)
-    * playeringuild <guild>     - (beta 7) to around (1.25)
 
 #### Clientside only
 
@@ -179,6 +170,7 @@ Reference: [GS1 Variables](scripting-gs1-variables.md)
       timevar2                  - (2.30)
       tokenscount               - (2.02)
       weaponscount              - (2.04)
+      waterheight               - possibly (2.12)
 
       npcs[]                    - (1.38)
         .ap                     - (1.30)
@@ -323,7 +315,6 @@ Reference: [GS1 Variables](scripting-gs1-variables.md)
     screenwidth                 - (1.41)
     selectedsword               - (newworld) (maybe 2.12)
     selectedweapon              - (2.04)
-    waterheight                 - possibly (2.12), revealed (???)
     npcs[].anistep              - possibly (2.12), revealed (2.14)
     players[].anistep           - possibly (2.12), revealed (2.14)
 
@@ -397,6 +388,7 @@ Reference: [GS1 Commands](scripting-gs1-commands.md)
     * putnewcomp                - around (1.20)
     * putnpc                    - around (1.20)
       putnpc2
+      requesttext
     * reducebombs               - (beta 3) to (beta 5)
     * reducedarts               - (beta 3) to (beta 5)
     * reducerupees              - (beta 3) to (beta 5)
@@ -417,6 +409,7 @@ Reference: [GS1 Commands](scripting-gs1-commands.md)
       say2                      - (2.16)
       sendpm
       sendrpgmessage
+      sendtext
       sendtonc
       sendtorc
       serverwarp                - (2.14)
@@ -592,10 +585,14 @@ Reference: [GS1 Functions](scripting-gs1-functions.md)
       getnpc(name)
       getplayer(account)
       getz(x, y)                            - possibly (2.12), revealed (???)
+    * gotbombs <integer>                    - (beta 2) to (beta 6)
+    * gotdarts <integer>                    - (beta 2) to (beta 6)
+    * gotrupees <integer>                   - (beta 2) to (beta 6)
       hasright(rw,path)
       hasweapon(name)                       - (1.37)
       indexof(substring, string)            - (2.02)
       int(value)                            - around (1.20)
+    * isinguild <guild>                     - (beta 5) to (beta 9)
     * keycode(key)                          - (2.14)
       lindexof(string, list)                - (2.10)
     * log(base, value)                      - (2.16)
@@ -608,6 +605,7 @@ Reference: [GS1 Functions](scripting-gs1-functions.md)
       onwater(x, y)                         - (1.38)
       onwater2(x, y, width, height)         - (2.30)
       passwordmatches(encrypted, test)
+    * playeringuild <guild>                 - (beta 9) to around (1.25)
     * playersays(index, text)               - (1.21)
     * playersays(text)                      - (1.21)
     * playersays2(index, text)              - (1.21)

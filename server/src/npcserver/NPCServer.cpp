@@ -86,6 +86,7 @@ void NPCServer::initialize()
 
 	// Add the npc-server player to the player list.
 	m_server->addPlayer(m_npcServerPlayer, NPCServerPlayerID);
+	m_server->recordPlayerLoggedIn(m_npcServerPlayer);
 
 	// Load the GS1 and GS2 engines.
 	// They must always be loaded as the client will only accept GS1 or GS2 scripts.

@@ -196,6 +196,8 @@ void ServerList::createFunctions()
 	TSLFunc[SVI_SENDTEXT] = &ServerList::msgSVI_SENDTEXT;
 	TSLFunc[SVI_PMPLAYER] = &ServerList::msgSVI_PMPLAYER;
 	TSLFunc[SVI_ASSIGNPCID] = &ServerList::msgSVI_ASSIGNPCID;
+	TSLFunc[SVI_RECEIVETEXT] = &ServerList::msgSVI_RECEIVETEXT;
+	TSLFunc[SVI_REGISTERV4REPLY] = &ServerList::msgSVI_REGISTERV4REPLY;
 
 	// Finished
 	ServerList::created = true;
@@ -431,7 +433,7 @@ void ServerList::sendVersionConfig()
 		versionNames << version.gtokenize();
 	}
 
-	sendText(std::format("Listserver,settings,allowedversions,{}", versionNames.text()));
+	sendTextLegacy("Listserver", "settings", "allowedversions", versionNames.toStringView());
 }
 
 void ServerList::sendPacket(const CString& pPacket, const bool sendNow)
@@ -455,7 +457,7 @@ void ServerList::addPlayer(const std::shared_ptr<Player>& player)
 {
 	assert(player != nullptr);
 
-	if (player->isNC() || player->isNPCServer())
+	if (player->isNC())
 		return;
 
 	CString dataPacket;
@@ -484,7 +486,7 @@ void ServerList::sendPlayers()
 	// Adds the players to the serverlist
 	for (auto& player : m_server->getPlayerList() | std::views::values)
 	{
-		if (!player->isNC() && !player->isNPCServer())
+		if (!player->isNC())
 		{
 			addPlayer(player);
 			player->sendPacket(CString() >> (char)PLO_SERVERLISTCONNECTED);
@@ -492,98 +494,27 @@ void ServerList::sendPlayers()
 	}
 }
 
-void ServerList::handleText(const CString& data)
+void ServerList::requestText(const ScriptObject& source, const std::string_view caller, const std::string_view type, const std::string_view option)
 {
-	CString dataTokenStr = data.guntokenize();
+	PlayerID player = 0;
+	if (source.second == ScriptObjectType::PLAYER)
+		player = static_cast<PlayerID>(source.first);
 
-	if (std::vector<CString> params = data.gCommaStrTokens(); params.size() >= 3)
-	{
-		if (params[0] == "GraalEngine")
-		{
-			if (params[1] == "irc")
-			{
-				if (params.size() == 6 && params[2] == "privmsg")
-				{
-					const std::string channel = params[4].guntokenize().text();
-					const CString tmpData = CString(",irc,privmsg,") << params[3].gtokenize() << "," << params[4].gtokenize() << "," << params[5].gtokenize();
-
-					for (const auto& pl : m_server->getPlayerList() | std::views::values)
-					{
-						if (pl->inChatChannel(channel))
-						{
-							CString weapon = pl->isClient() ? "-Serverlist_Chat" : "GraalEngine";
-							pl->sendPacket(CString() >> (char)PLO_SERVERTEXT << weapon << tmpData);
-						}
-					}
-				}
-			}
-		}
-		else if (params[0] == "Listserver")
-		{
-			if (params.size() == 3 && params[1] == "SetRemoteIp")
-			{
-				m_serverRemoteIp = params[2].text();
-				log::printLine(log::server, "listserver - Remote IP identified as '{}'.", m_serverRemoteIp);
-
-				if (m_server->hasNPCServer())
-					m_server->getNPCServer()->setRemoteIp(m_serverRemoteIp);
-			}
-			else if (params.size() >= 4)
-			{
-				if (params[1] == "Modify" && params[2] == "Server")
-				{
-					const std::string serverName = params[3].guntokenize().text();
-
-					for (size_t i = 4; i < params.size(); i++)
-					{
-						params[i].guntokenizeI();
-						while (params[i].bytesLeft())
-						{
-							CString key = params[i].readString("=");
-							CString val = params[i].readString("");
-
-							if (key == "players")
-							{
-								if (const int pcount = strtoint(val); pcount < 0)
-									m_serverListCount.erase(serverName);
-								else
-								{
-									m_serverListCount[serverName] = pcount;
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	sendPacket(CString() >> (char)SVO_REQUESTTEXTV2 >> (short)player << string::toCSVFromPack(caller, type, option));
 }
 
-void ServerList::sendText(const CString& data)
+void ServerList::sendText(const ScriptObject& source, const std::string_view caller, const std::string_view type, const std::string_view option, const std::string_view params)
 {
-	CString dataPacket;
-	dataPacket.writeGChar(SVO_SENDTEXT);
-	dataPacket << data;
-	sendPacket(dataPacket);
+	PlayerID player = 0;
+	if (source.second == ScriptObjectType::PLAYER)
+		player = static_cast<PlayerID>(source.first);
+
+	sendPacket(CString() >> (char)SVO_SENDTEXTV2 >> (short)player << string::joinTwo(string::toCSVFromPack(caller, type, option), params));
 }
 
-void ServerList::sendText(const std::vector<CString>& stringList)
+void ServerList::sendTextLegacy(const std::string_view caller, const std::string_view type, const std::string_view option, const std::string_view params)
 {
-	CString dataPacket;
-	dataPacket.writeGChar(SVO_SENDTEXT);
-	for (const auto& string : stringList)
-		dataPacket << string.gtokenize();
-	sendPacket(dataPacket);
-}
-
-void ServerList::sendTextForPlayer(const std::shared_ptr<Player>& player, const CString& data)
-{
-	assert(player != nullptr);
-
-	CString dataPacket;
-	dataPacket.writeGChar(SVO_REQUESTLIST);
-	dataPacket >> (short)player->getId() << data;
-	sendPacket(dataPacket);
+	sendPacket(CString() >> (char)SVO_SENDTEXTV1 << string::joinTwo(string::toCSVFromPack(caller, type, option), params));
 }
 
 void ServerList::sendLoginPacketForPlayer(const std::shared_ptr<Player>& player, const CString& password, const CString& identity)
@@ -1022,125 +953,118 @@ void ServerList::msgSVI_SERVERINFO(CString& pPacket)
 
 void ServerList::msgSVI_REQUESTTEXT(CString& pPacket)
 {
-	const unsigned short playerId = pPacket.readGUShort();
-	const CString message = pPacket.readString("");
+	// Deprecated
+	return msgSVI_RECEIVETEXT(pPacket);
+}
 
-	CString data = message.guntokenize();
-	const std::vector<CString> params = data.tokenize("\n");
+void ServerList::msgSVI_SENDTEXT(CString& pPacket)
+{
+	// Deprecated
 
-	CString weapon = data.readString("\n");
-	const CString type = data.readString("\n");
-	CString option = data.readString("\n");
-	CString paramsData = data.readString("");
-
-	auto player = m_server->getPlayer(playerId);
-	if (player != nullptr)
+	if (std::vector<CString> params = pPacket.gCommaStrTokens(); params.size() >= 3)
 	{
-		if (params.size() > 3)
+		/*
+		if (params[0] == "GraalEngine")
 		{
-			if (params[0] == "GraalEngine")
+			if (params[1] == "irc")
 			{
-				if (params[1] == "irc")
+				if (params.size() == 6 && params[2] == "privmsg")
 				{
-					// Listserver can confirm this stuff, and use it for having a count of players in channels
-					weapon = player->isClient() ? "-Serverlist_Chat" : "GraalEngine";
+					const std::string channel = params[4].guntokenize().text();
+					const CString tmpData = CString(",irc,privmsg,") << params[3].gtokenize() << "," << params[4].gtokenize() << "," << params[5].gtokenize();
 
-					if (params[2] == "join")
+					for (const auto& pl : m_server->getPlayerList() | std::views::values)
 					{
-						if (const CString channel = params[3].guntokenize(); player->addChatChannel(channel.text()))
-							player->sendPacket(CString() >> (char)PLO_SERVERTEXT << weapon << ",irc,join," << params[3].gtokenize());
+						if (pl->inChatChannel(channel))
+						{
+							CString weapon = pl->isClient() ? "-Serverlist_Chat" : "GraalEngine";
+							pl->sendPacket(CString() >> (char)PLO_SERVERTEXT << weapon << tmpData);
+						}
 					}
-					else if (params[2] == "part")
+				}
+			}
+		}
+		else
+		*/
+		if (params[0] == "Listserver")
+		{
+			if (params.size() == 3 && params[1] == "SetRemoteIp")
+			{
+				m_serverRemoteIp = params[2].text();
+				log::printLine(log::server, "listserver - Remote IP identified as '{}'.", m_serverRemoteIp);
+
+				if (m_server->hasNPCServer())
+					m_server->getNPCServer()->setRemoteIp(m_serverRemoteIp);
+			}
+			else if (params.size() >= 4)
+			{
+				if (params[1] == "Modify" && params[2] == "Server")
+				{
+					const std::string serverName = params[3].guntokenize().text();
+
+					for (size_t i = 4; i < params.size(); i++)
 					{
-						if (const CString channel = params[3].guntokenize(); player->inChatChannel(channel.text()))
-							player->sendPacket(CString() >> (char)PLO_SERVERTEXT << weapon << ",irc,part," << params[3].gtokenize());
+						params[i].guntokenizeI();
+						while (params[i].bytesLeft())
+						{
+							CString key = params[i].readString("=");
+							CString val = params[i].readString("");
+
+							if (key == "players")
+							{
+								if (const int pcount = strtoint(val); pcount < 0)
+									m_serverListCount.erase(serverName);
+								else
+								{
+									m_serverListCount[serverName] = pcount;
+								}
+							}
+						}
 					}
 				}
 			}
 		}
 	}
-
-	/*
-	if (type == "lister" && option == "simpleserverlist")
-	{
-		CString serverIds = "updateservernames\n", serverNames = "", serverPCount = "updateserverplayers\n";
-		int serverCount = 0;
-		while (paramsData.bytesLeft() > 0)
-		{
-			CString serverData = paramsData.readString("\n").guntokenizeI();
-			serverIds << serverData.readString("\n") << "\n";
-			serverNames << serverData.readString("\n") << "\n";
-			serverPCount << serverData.readString("\n") << "\n";
-			serverData.clear();
-			serverCount++;
-		}
-
-		serverIds = CString() << std::to_string(serverCount) << "\n" << serverIds;
-		serverPCount = CString() << std::to_string(serverCount) << "\n" << serverPCount;
-
-		// TODO(optimize): This is spamming clients non-stop!!!!!
-		m_server->sendPacketToAll(CCommon::triggerAction(0, 0, "clientside", "-Serverlist_v4", serverIds.gtokenizeI()));
-		m_server->sendPacketToAll(CCommon::triggerAction(0, 0, "clientside", "-Serverlist_v4", serverPCount.gtokenizeI()));
-		serverIds.clear();
-		serverNames.clear();
-		serverPCount.clear();
-	}
-	*/
-
-	player = m_server->getPlayer(playerId, PLTYPE_ANYPLAYER);
-	if (player)
-	{
-		if (type == "pmserverplayers")
-		{
-			player->updatePMPlayers(option, paramsData);
-		}
-		else
-		{
-			//log::printLine(log::server, "[OUT] [RequestText] %s\n", message.text());
-
-			if (player->getVersion() >= CLVER_4_0211 || player->getVersion() > RCVER_1_1)
-				player->sendPacket(CString() >> (char)PLO_SERVERTEXT << message);
-		}
-	}
 }
 
-void ServerList::msgSVI_SENDTEXT(CString& pPacket)
+void ServerList::msgSVI_RECEIVETEXT(CString& pPacket)
 {
-	const CString data = pPacket.readString("");
-	handleText(data);
+	const PlayerID playerId = pPacket.readGUShort();
+	const auto message = pPacket.readString("").toString();
+	if (playerId == 0 || message.empty())
+		return;
+
+	// Get the caller, type, and option, leaving the params in the messageView.
+	const ScriptObject source = source::FromPlayer(playerId);
+	std::string_view messageView{message};
+	const auto caller = string::extractCSVToken(messageView);
+	const auto type = string::extractCSVToken(messageView);
+	const auto option = string::extractCSVToken(messageView);
+
+	// Pass it to the service manager.
+	m_server->getServiceManager().receiveText(source, caller, type, option, messageView);
 }
 
 void ServerList::msgSVI_PMPLAYER(CString& pPacket)
 {
-	CString message = pPacket.readString("");
-	CString data = message.guntokenize();
+	const CString packet = pPacket.readString("");
+	std::string_view data = packet.toStringView();
 
-	CString servername = data.readString("\n");
-	CString account = data.readString("\n");
-	CString nick = data.readString("\n");
-	CString weapon = data.readString("\n");
-	CString type = data.readString("\n");
-	CString account2 = data.readString("\n");
+	const auto servername = string::extractCSVToken(data);
+	const auto account = string::extractCSVToken(data);
+	const auto nickname = string::extractCSVToken(data);
+	const auto caller = string::extractCSVToken(data);	// GraalEngine
+	const auto type = string::extractCSVToken(data);	// pmplayer
+	const auto option = string::extractCSVToken(data);	// account
+	const auto message = data;
 
-	CString message2 = data.readString("");
-	CString message3 = message2.gtokenizeI();
-
-	// clang-format off
-	CString player = CString(CString() << account << "\n" << nick << "\n").gtokenizeI() << "\n";
-	CString pmMessageType("\"\",");
-	pmMessageType << "\"Private message:\",";
-	// clang-format on
-
-	auto p = m_server->getPlayer(account2, PLTYPE_ANYPLAYER);
-	if (p)
+	if (const auto p = m_server->getPlayer(option, PLTYPE_ANYPLAYER | PLTYPE_NPCSERVER); p != nullptr)
 	{
-		p->addPMServer(servername);
-		p->updatePMPlayers(servername, player);
-		auto tmpPlyr = p->getExternalPlayer(account);
-		p->sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)tmpPlyr->getId() << pmMessageType << message3);
+		p->addExternalServer(servername);
+		p->updateExternalPlayer(servername, account, nickname);
+		if (const auto tmpPlyr = p->getExternalServerPlayer(servername, account); tmpPlyr != nullptr)
+			p->sendPrivateMessage(tmpPlyr->getId(), std::format("\"\",\"Private message:\",{}", message));
 	}
-
-	message2 = "";
 }
 
 void ServerList::msgSVI_ASSIGNPCID(CString& pPacket)
@@ -1156,6 +1080,10 @@ void ServerList::msgSVI_ASSIGNPCID(CString& pPacket)
 
 	player->setDeviceId(std::stoll(pcId.text()));
 	player->account.name = std::format("pc:{}", pcId.toStringView());
+}
+
+void ServerList::msgSVI_REGISTERV4REPLY(CString& pPacket)
+{
 }
 
 ///////////////////////////////////////////////////////////////////////////////

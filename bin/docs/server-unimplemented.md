@@ -24,9 +24,6 @@ Server authoritative (NPC-server):
 
 Clientside GS1 only works up to and including the 5.007 client.
 
-Clientside GS2 scripts do not work on 4.x clients.
-There are opcode differences that still need to be figured out.
-
 Clientside GS2 on the 5.007 client works and there is no known limitations.
 
 Serverside GS2 scripts are not supported.

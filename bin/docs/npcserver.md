@@ -204,3 +204,34 @@ if (timeout) {
 ```
 
 This script will trigger sword attacks at the same exact locations the client would trigger them.
+
+### IRC bots
+
+On modern servers, Control-NPCs can be used to create IRC bots that connect to the hub server and provide global chat channels.  Since chat channels disappear once every player leaves it, the Control-NPC can keep it open and provide a persistent chat channel for players to use.
+
+```
+GRNPC001
+NAME IRC-Control
+ID 11000
+TYPE CONTROL
+NPCSCRIPT
+//#GS1
+if (serverlisterconnect) {
+  sendtext irc,logout,;
+  sendtext irc,login,Control Bot;
+  sendtext irc,join,##my-server;
+}
+if (receivetext) {
+  if (strequals(#p(0),irc)) {
+    if (strequals(#p(1),privmsg) && !strequals(#p(2),Control Bot))
+      sendtext irc,privmsg,"##my-server","You said: #p(4)";
+  }
+}
+NPCSCRIPTEND
+```
+
+In this example, when the server connects to the hub, it will log the control bot out of IRC and back in, using the nickname of `Control Bot`.  It will then join the `#my-server` channel (remember to use two `##` to escape the `#` character).
+
+It listens to any text messages coming its way and, if it is an IRC privmsg that the NPC did not send, it echoes the contents back to the channel.
+
+For more information about text messages, see: [request and sendText](scripting-request-send-text.md).

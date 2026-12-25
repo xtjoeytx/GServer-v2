@@ -780,8 +780,7 @@ bool Player::sendLogin()
 	}
 
 	// Tell the serverlist the player is logged in.
-	if (!isNPCServer())
-		m_server->recordPlayerLoggedIn(shared_from_this());
+	m_server->recordPlayerLoggedIn(shared_from_this());
 
 	// Set loaded to true so our account is saved when we leave.
 	// This also lets us send data.
@@ -920,7 +919,7 @@ void Player::setNick(const CString& pNickName, const bool force)
 	}
 
 	// If we are forcing a nickname change, do it now and return early.
-	if (force || m_isExternal || (guildName == "RC" && isRC()))
+	if (force || isExternal() || (guildName == "RC" && isRC()))
 	{
 		account.character.nickName = pNickName.toString();
 		this->m_guild = guildName;
@@ -1273,20 +1272,22 @@ void Player::sendPrivateMessage(const PlayerID from, const std::string_view mess
 	if (message.empty())
 		return;
 
-	// TODO(decomp): This is really hacky.  More effort into reverse engineering private messages is required.
-	constexpr bool isMultiLine = true; // message.find('\n') != std::string_view::npos || message.find("#b") != std::string_view::npos;
+	if (message.starts_with("\"\","))
+		sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)from << message);
+	else
+	{
+		const auto convertedMessage = string::replace(message, "\n", "#b");
+		auto lines = string::splitByString(convertedMessage, "#b"sv, false);
+		auto finalMessage = string::toCSV(lines, true);
 
-	const auto convertedMessage = string::replace(message, "\n", "#b");
-	auto lines = string::splitByString(convertedMessage, "#b"sv, false);
-	auto finalMessage = string::toCSV(lines, true);
+		// NewWorld introduced CSV formatting for multi-line messages, where the first token included a webpage link used to style the message.
+		// This message link was removed for NewMain and on, but you still need a blank first token.
+		// The client explicitly checks for messages starting with "",
+		if (!finalMessage.starts_with("\"\","))
+			finalMessage = "\"\"," + finalMessage;
 
-	// For some reason, if there are multiple lines, the client strips out the first line.
-	// If we don't start with a blank line, add one to avoid message loss.
-	// TODO(decomp): Hacky!  Figure out why this happens.
-	if (isMultiLine && !finalMessage.starts_with(',') && !finalMessage.starts_with("\"\","))
-		finalMessage = "\"\"," + finalMessage;
-
-	sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)from << finalMessage);
+		sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)from << finalMessage);
+	}
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1890,7 +1891,7 @@ HandlePacketResult Player::msgPLI_PRIVATEMESSAGE(CString& pPacket)
 				log::printLine(log::server, "Sending PM to global player: {}.", pmPlayer->account.character.nickName);
 
 				// Don't send the fully constructed message to external players, just keep it formatted as-is.
-				pmExternalPlayer(pmPlayer->getServerName(), pmPlayer->account.name, pmMessage);
+				sendPrivateMessageToExternalPlayer(pmPlayer->getServerName(), pmPlayer->account.name, pmMessage);
 			}
 		}
 		else

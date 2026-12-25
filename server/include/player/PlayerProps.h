@@ -118,11 +118,11 @@ using PlayerModTimes = std::array<std::optional<clock::time_point>, PLAYERPROP_C
 
 enum class PlayerListCategory : uint8_t
 {
-	PLAYERLIST  = 0b0000,
-	EXTERNAL    = 0b0001,
-	CHANNEL     = 0b0010,
-	CHANNELUSER = 0b0100,
-	CHANNELOPEN = 0b1010,
+	PLAYERLIST    = 0b0000,
+	EXTERNAL      = 0b0001,
+	CHANNELCLOSED = 0b0010,
+	CHANNELUSER   = 0b0100,
+	CHANNELOPEN   = 0b1010,
 };
 
 // Gani attributes in order of their property number.

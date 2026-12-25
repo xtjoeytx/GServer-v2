@@ -1098,10 +1098,10 @@ SetResults Player::setProp(PlayerProp prop, SetBy setBy, PropertyBase* base)
 		case PlayerProp::PLAYERLISTCATEGORY:
 		{
 			auto numProp = dynamic_cast<PropertyNumeric<GBYTE1>*>(base);
-			if (numProp == nullptr || numProp->value == static_cast<uint8_t>(m_playerListCategory))
+			if (numProp == nullptr || numProp->value == static_cast<uint8_t>(m_externalPlayerCategory))
 				SETPROP_RETURN_IGNORE;
 
-			m_playerListCategory = static_cast<PlayerListCategory>(numProp->value);
+			m_externalPlayerCategory = numProp->value;
 			break;
 		}
 
@@ -1316,8 +1316,8 @@ CString Player::getPropsPacketFromList(const PropList& props) const
 		}
 	}
 
-	if (m_isExternal)
-		propPacket >> (char)PlayerProp::PLAYERLISTCATEGORY >> (char)PlayerListCategory::EXTERNAL;
+	if (m_externalPlayerCategory != ENUM(PlayerListCategory::PLAYERLIST))
+		propPacket >> (char)PlayerProp::PLAYERLISTCATEGORY >> (char)m_externalPlayerCategory;
 
 	DO_PACKETLOG(if (printedHeader) log::print(log::networkdump, "\n"));
 	return propPacket;
