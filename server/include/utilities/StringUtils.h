@@ -467,10 +467,27 @@ inline std::string& eraseCharsMutate(std::string& in, const std::string_view cha
 	return in;
 }
 
+/// @brief Removes everything before the last period.
+/// @details A file that starts with a period and contains no other period is considered to have no extension, and an empty string is returned.
+/// @param str The input string or string_view to process.
+/// @return A string_view containing the substring of 'str' starting with the last period, otherwise an empty string.
+inline auto getFileExtension(StringViewIshVariant auto const& str)
+{
+	using Elem = std::remove_cvref_t<decltype(str)>::value_type;
+	using Traits = std::remove_cvref_t<decltype(str)>::traits_type;
+	using StringViewType = std::basic_string_view<Elem, Traits>;
+
+	StringViewType view{str};
+	auto pos = view.rfind('.');
+	if (pos == 0 || pos == StringViewType::npos)
+		return StringViewType{};
+	return view.substr(pos);
+}
+
 /// @brief Removes everything after the last period.
 /// @param str The input string or string_view to process.
 /// @return A string_view containing the substring of 'str' up to (but not including) the last period. If no period is found, returns the entire string.
-inline auto removeExtension(StringViewIshVariant auto const& str)
+inline auto removeFileExtension(StringViewIshVariant auto const& str)
 {
 	using Elem = std::remove_cvref_t<decltype(str)>::value_type;
 	using Traits = std::remove_cvref_t<decltype(str)>::traits_type;

@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <concepts>
 #include <condition_variable>
 #include <cstdint>
 #include <filesystem>
@@ -15,7 +16,6 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include <concepts>
 #include <filesystem/File.h>
 #include <filesystem/FileSystemTypes.h>
 #include <filesystem/watch/FileWatch.h>
@@ -93,6 +93,10 @@ struct FileData
 	{
 		return std::make_shared<FileIO>(file);
 	}
+
+	/// @brief Calculates the CRC32 checksum of the file associated with the object.
+	/// @return The CRC32 checksum of the file.
+	[[nodiscard]] uint32_t calculateCRC32() const;
 };
 using FileDataPtr = std::shared_ptr<FileData>;
 using FileDataWeakPtr = std::weak_ptr<FileData>;

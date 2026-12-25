@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include <zlib.h>
+
 #include <filesystem/File.h>
 #include <filesystem/FileSystem.h>
 #include <filesystem/FileSystemTypes.h>
@@ -23,6 +25,24 @@
 namespace preagonal::fs
 {
 ///////////////////////////////////////////////////////////////////////////////
+
+[[nodiscard]] uint32_t FileData::calculateCRC32() const
+{
+	uint32_t checksum = 0;
+	if (const auto opened = openFile(); opened != nullptr)
+	{
+		checksum = crc32(0L, Z_NULL, 0);
+		while (!opened->finishedReading())
+		{
+			std::array<uint8_t, 4096> fileBuffer;
+			const auto readCount = opened->readIntoBuffer(fileBuffer.data(), fileBuffer.size());
+			checksum = crc32(checksum, fileBuffer.data(), static_cast<uint32_t>(readCount));
+		}
+	}
+	return checksum;
+}
+
+//----------------------------
 
 FileSystem::FileSystem(const std::filesystem::path& directory)
 {

@@ -18,58 +18,112 @@ namespace preagonal
 std::optional<UpdatePackage> UpdatePackage::load(Server* const server, const std::filesystem::path& name)
 {
 	// Search for the file in the filesystem.
-	if (const auto& fileSystem = server->getFileSystem(); !fileSystem.hasi(fs::FileCategory::FILE, name))
-		return std::nullopt;
+	const auto& fileSystem = server->getFileSystem();
+	if (const auto fileInfo = fileSystem.infoi(fs::FileCategory::FILE, name.filename()); fileInfo != nullptr)
+	{
+		// Calculate the checksum for the gupd file.
+		UpdatePackage updatePackage{.filePath = fileInfo->file};
+		updatePackage.reload(server);
+		return updatePackage;
+	}
 
-	// Calculate the checksum for the gupd file.
-	UpdatePackage updatePackage(fs::getANSIFileName(name));
-	updatePackage.reload(server);
-
-	return updatePackage;
+	return std::nullopt;
 }
 
 void UpdatePackage::reload(Server* const server)
 {
-	this->m_checksum = 0;
-	this->m_packageSize = 0;
-	this->m_fileList.clear();
-
 	const auto& fileSystem = server->getFileSystem();
+	const auto fileInfo = fileSystem.infoi(fs::FileCategory::FILE, filePath.filename());
+	if (fileInfo == nullptr)
+		return;
 
-	// Search for the file in the filesystem, and load the contents
-	auto fileData = fileSystem.infoi(fs::FileCategory::FILE, m_packageName);
+	// Info from the file.
+	checksum = fileInfo->calculateCRC32();
+	sizeOfAllFiles = fileInfo->fileSize;
+
+	// Clear lists.
+	fileList.clear();
+	flags.clear();
+	subpackages.clear();
+
+	// Load the contents.
+	const auto fileData = fileInfo->openFile();
 	if (fileData == nullptr)
 		return;
 
-	CString fileContents;
-	fileContents.load(fileData->file.string());
+	// Check for a valid header.
+	if (const auto header = fileData->readLine(); header != "GRPKG001")
+		return;
 
-	// Calculate the checksum for the gupd file
-	this->m_checksum = calculateCrc32Checksum(fileContents);
-
-	// Calculate the checksum and filesize for each file referenced in the package
-	for (const auto packageLines = fileContents.tokenize("\n"); const auto& line : packageLines)
+	// Read the file.
+	std::string curLine;
+	while (!fileData->finishedReading())
 	{
-		// Line should be in the format of FILE levels/body.png
-		if (const auto startPos = line.findi("FILE"); startPos == 0)
+		// Read the line.
+		fileData->readLine(curLine);
+		std::string_view line{string::trim(curLine)};
+		if (line.empty())
+			continue;
+
+		// Get the line data.
+		// ReSharper disable once CppTooWideScopeInitStatement
+		const auto [section, data] = string::extractConfigParts(line);
+
+		// Process the section.
+		if (section == "NAME")
 		{
-			std::string filePath = line.subString(4).trim().toString();
-			std::string baseFileName = std::filesystem::path(filePath).filename().string();
-
+			name = data;
+		}
+		else if (section == "DESCRIPTION")
+		{
+			description = string::join(fileData->readLinesUntilSectionEnd("DESCRIPTIONEND"sv), "\n");
+		}
+		else if (section == "MODE")
+		{
+			mode = data;
+		}
+		else if (section == "VERSION")
+		{
+			version = data;
+		}
+		else if (section == "PLATFORM")
+		{
+			platform = data;
+		}
+		else if (section == "USECHECKSUM")
+		{
+			useChecksum = string::equalsi(data, "true"sv);
+		}
+		else if (section == "PROTECTOVERWRITE")
+		{
+			protectOverwrite = string::equalsi(data, "true"sv);
+		}
+		else if (section == "FLAG")
+		{
+			flags.emplace_back(data);
+		}
+		else if (section == "SUBPACKAGE")
+		{
+			subpackages.emplace_back(data);
+		}
+		else if (section == "FILE")
+		{
 			// File was not found in the filesystem
-			fileData = fileSystem.info(fs::FileCategory::FILE, baseFileName);
-			if (fileData == nullptr)
+			std::filesystem::path dataPath{data};
+			const auto packagedFile = fileSystem.infoi(fs::FileCategory::FILE, dataPath.filename());
+			if (packagedFile == nullptr)
 			{
-				server->sendToRC(CString() << "[Server]: Unable to find file '" << baseFileName << "' in package '" << m_packageName << "'");
-				continue;
+				server->sendToRC(CString() << "[Server]: Unable to find file '" << data << "' in package '" << filePath.filename().string() << "'");
 			}
-
-			CString updateFileData;
-			updateFileData.load(fileData->file.string());
-			const uint32_t fileLength(updateFileData.length());
-
-			this->m_fileList.emplace(baseFileName, FileEntry{.size = fileLength, .checksum = calculateCrc32Checksum(updateFileData)});
-			this->m_packageSize += fileLength;
+			else
+			{
+				fileList.try_emplace(packagedFile->file.filename().string(), FileEntry{.size = packagedFile->fileSize, .checksum = packagedFile->calculateCRC32()});
+				sizeOfAllFiles += packagedFile->fileSize;
+			}
+		}
+		else
+		{
+			log::printLine(log::server, "[WARNING] Unknown section '{}' in update package '{}'", section, name);
 		}
 	}
 }

@@ -1528,31 +1528,38 @@ HandlePacketResult PlayerClient::msgPLI_VERIFYWANTSEND(CString& pPacket)
 	const unsigned long fileChecksum = pPacket.readGUInt5();
 	const CString fileName = pPacket.readString("");
 
-	// There is a USECHECKSUM flag in the config, and im pretty
-	// certain it works similar to this: By always sending the
-	// update package the client will respond with another request
-	// including the crc32 hashes of all the files in the package
-	bool ignoreChecksum = false;
-	if (getExtension(fileName) == ".gupd")
-		ignoreChecksum = true;
+	bool send = false;
 
-	if (!ignoreChecksum)
+	// If the file is a .gupd file, check if it is a package that doesn't use checksums. If so, we need to always send it.
+	// Official always performs modtime checks.  The use USECHECKSUM flag is for something else.
+	/*
+	const std::string_view fileNameView = fileName.toStringView();
+	if (string::getFileExtension(fileNameView) == ".gupd"sv)
+	{
+		if (const auto package = m_server->getPackageManager().findOrAddResource(fileName.toString()); package != nullptr)
+		{
+			if (!package->useChecksum)
+				send = true;
+		}
+	}
+	*/
+
+	// Check if the file exists on disk and if the checksum matches. If not, we need to send it.
+	if (!send)
 	{
 		const auto info = m_server->getFileSystem().infoi(fs::FileCategory::ALL, fileName.toStringView());
 		if (info == nullptr)
 			return HandlePacketResult::Handled;
 
-		CString fileData;
-		fileData.load(info->file.string());
+		if (info->calculateCRC32() != fileChecksum)
+			send = true;
+	}
 
-		if (!fileData.isEmpty())
-		{
-			if (calculateCrc32Checksum(fileData) == fileChecksum)
-			{
-				sendPacket(CString() >> (char)PLO_FILEUPTODATE << fileName);
-				return HandlePacketResult::Handled;
-			}
-		}
+	// If we don't need to send the file, tell the client that it is up to date.
+	if (!send)
+	{
+		sendPacket(CString() >> (char)PLO_FILEUPTODATE << fileName);
+		return HandlePacketResult::Handled;
 	}
 
 	// Send the file to the client
@@ -1669,14 +1676,13 @@ HandlePacketResult PlayerClient::msgPLI_UPDATEPACKAGEREQUESTFILE(CString& pPacke
 		const auto updatePackage = m_server->getPackageManager().findOrAddResource(std::filesystem::path{packageName.toString()});
 		if (updatePackage)
 		{
-			for (const auto& [fileName, entry] : updatePackage->getFileList())
+			for (const auto& [fileName, entry] : updatePackage->fileList)
 			{
 				// Compare the checksum for each file entry if the checksum is provided
 				bool needsFile = true;
 				if (fileChecksums.bytesLeft() >= 5)
 				{
-					const uint32_t userFileChecksum = fileChecksums.readGUInt5();
-					if (entry.checksum == userFileChecksum)
+					if (const uint32_t userFileChecksum = fileChecksums.readGUInt5(); entry.checksum == userFileChecksum)
 						needsFile = false;
 				}
 

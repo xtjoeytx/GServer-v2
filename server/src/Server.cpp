@@ -1582,7 +1582,7 @@ std::shared_ptr<NPC> Server::addNPC(NPCPtr npc, const bool sendToPlayers)
 			string::toLower(npc->scriptType),
 			isPrivateMap ? level->groupMapName : "",
 			isPrivateMap ? "." : "",
-			string::removeExtension(npc->level), m_serverTime
+			string::removeFileExtension(npc->level), m_serverTime
 		);
 		const auto count = std::ranges::count_if(m_npcList, [&npcNamePrefix](const auto& pair)
 		{
