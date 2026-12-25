@@ -678,6 +678,10 @@ bool Player::sendLogin()
 	m_server->getAccountLoader().loadAccount(account.name, *this);
 	m_whoAmI = std::format("{} [ID {}]", account.name, m_id);
 
+	// TODO: Hack until we delay list server updates until after PLI_ENTERLEVEL.
+	if (account.character.nickName == "default")
+		account.character.nickName = account.name;
+
 	// Check if they are ip-banned or not.
 	if (m_server->isIpBanned(m_playerSock->getRemoteIp()) && !account.hasRight(PLPERM_MODIFYSTAFFACCOUNT))
 	{

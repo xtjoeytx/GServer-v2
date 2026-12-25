@@ -80,8 +80,8 @@ void NPCServer::initialize()
 	auto& account = m_npcServerPlayer->account;
 	m_server->getAccountLoader().loadAccount("(npcserver)", *m_npcServerPlayer);
 	account.character.headImage = settings.get<std::string>("staffhead").value_or("head25.png"s);
-	m_npcServerPlayer->setNick(std::format("{} (Server)", nickname), true);
 	account.level = "";
+	m_npcServerPlayer->setNick(std::format("{} (Server)", nickname), true);
 	m_npcServerPlayer->setLoaded(true);
 
 	// Add the npc-server player to the player list.

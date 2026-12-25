@@ -541,41 +541,8 @@ bool FlatFileAccountLoader::loadAccount(const std::string_view accountName, Acco
 			account.lastFolderAccessed = val;
 	}
 
-	// If this is a guest account, loadonly is set to true.
-	if (string::equalsi(accountName, "guest"sv))
-	{
-		account.loadOnly = true;
-
-		unsigned long pcid = 0;
-		if (player != nullptr && !player->getIdentity().empty())
-		{
-			// To make a stable PCID, crc32 the 3 identity hashes.
-			pcid = crc32(0L, Z_NULL, 0);
-			const auto identity = string::tokenize(std::string_view{player->getIdentity()}) | std::ranges::to<std::vector<std::string_view>>();
-			for (size_t i = 1; i <= std::min(3ZU, identity.size()); ++i)
-			{
-				if (i >= identity.size() || identity[i].empty()) continue;
-				pcid = crc32(pcid, reinterpret_cast<const uint8_t*>(identity[i].data()), identity[i].length());
-			}
-		}
-
-		// Try to create a unique account number.
-		while (true)
-		{
-			if (server->getPlayer(std::format("pc:{}", pcid), PLTYPE_ANYPLAYER) == nullptr)
-			{
-				account.name = std::format("pc:{}", pcid);
-				break;
-			}
-			++pcid;
-		}
-
-		account.communityName = "guest";
-	}
-
-	// Default community name to account name if not set.
-	if (account.communityName.empty())
-		account.communityName = account.name;
+	// Set community name to the account name.
+	account.communityName = account.name;
 
 	// Fix Z if we need to.
 	if (account.character.localPixelZ.has_value() && (account.character.localPixelZ.value() < Character::ValidZRangePixels[0] || account.character.localPixelZ.value() > Character::ValidZRangePixels[1]))
@@ -599,19 +566,59 @@ bool FlatFileAccountLoader::loadAccount(const std::string_view accountName, Acco
 	else
 		account.weapons = weaponList;
 
-	// If this is a pc:id account, check if we should make it load only.
-	if (loadedFromPCID && server->cached.saveGuestAccounts.getValue() == false)
+	// pc:id account handling.
+	if (loadedFromPCID || account.name.starts_with("pc:"))
+	{
+		// If this is a pc:id account, set the community name to "guest".
+		account.communityName = "guest";
+
+		// Check if we should make it load only.
+		if (server->cached.saveGuestAccounts.getValue() == false)
+			account.loadOnly = true;
+
+		// If this was a pc:id account, see if we can convert to a normal account.
+		if (!account.name.starts_with("pc:") && server->cached.allowGuestAccountConversion.getValue() == true)
+		{
+			account.communityName = account.name;
+			saveAccount(account);
+			if (const auto pcidAccountData = accountFS.infoi(fs::FileCategory::ACCOUNT, std::format("pc_{}.txt", player->getDeviceId().value())); pcidAccountData != nullptr)
+			{
+				const auto destination = std::format("{}.txt", account.name);
+				accountFS.rename(*pcidAccountData, destination);
+			}
+		}
+	}
+
+	// If this is a guest account, loadonly is set to true and we generate a pc:id (since we didn't get one from the hub server).
+	if (string::equalsi(accountName, "guest"sv))
+	{
 		account.loadOnly = true;
 
-	// If this was a pc:id account, see if we can convert to a normal account.
-	if (loadedFromPCID && !account.name.starts_with("pc:") && server->cached.allowGuestAccountConversion.getValue() == true)
-	{
-		saveAccount(account);
-		if (const auto pcidAccountData = accountFS.infoi(fs::FileCategory::ACCOUNT, std::format("pc_{}.txt", player->getDeviceId().value())); pcidAccountData != nullptr)
+		unsigned long pcid = 0;
+		if (player != nullptr && !player->getIdentity().empty())
 		{
-			const auto destination = std::format("{}.txt", account.name);
-			accountFS.rename(*pcidAccountData, destination);
+			// To make a stable PCID, crc32 the 3 identity hashes.
+			pcid = crc32(0L, Z_NULL, 0);
+			const auto identity = string::tokenize(std::string_view{player->getIdentity()}) | std::ranges::to<std::vector<std::string_view>>();
+			for (size_t i = 1; i <= std::min(3ZU, identity.size()); ++i)
+			{
+				if (i >= identity.size() || identity[i].empty()) continue;
+				pcid = crc32(pcid, reinterpret_cast<const uint8_t*>(identity[i].data()), identity[i].length());
+			}
 		}
+
+		// Try to create a unique account number.
+		while (true)
+		{
+			if (server->getPlayer(std::format("pc:{}", pcid), PLTYPE_ANYPLAYER) == nullptr)
+			{
+				break;
+			}
+			++pcid;
+		}
+
+		account.name = std::format("pc:{}", pcid);
+		account.communityName = "guest";
 	}
 
 	// If we loaded from the default account, check if the settings is overriding the start level and position.
@@ -623,10 +630,8 @@ bool FlatFileAccountLoader::loadAccount(const std::string_view accountName, Acco
 		// Check to see if we are overriding our start level and position.
 		if (settings.exists("startlevel"))
 			account.level = settings.get<std::string>("startlevel").value_or("onlinestartlocal.nw");
-
 		if (settings.exists("startx"))
 			account.character.localPixelX = static_cast<int16_t>(settings.get<float>("startx").value_or(30.0f) * 16);
-
 		if (settings.exists("starty"))
 			account.character.localPixelY = static_cast<int16_t>(settings.get<float>("starty").value_or(30.5f) * 16);
 

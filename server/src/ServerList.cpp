@@ -825,11 +825,6 @@ void ServerList::msgSVI_VERIACC2(CString& pPacket)
 	if (account != "guest" || !player->getDeviceId().has_value())
 		player->account.name = account.toString();
 
-	// Set the community name to the account name.
-	if (account == "guest" || account.left(3) == "pc:")
-		player->account.communityName = "guest";
-	else player->account.communityName = account.toString();
-
 	// If we did not get the success message, inform the client of his failure.
 	if (message != "SUCCESS")
 	{

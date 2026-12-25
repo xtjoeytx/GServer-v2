@@ -132,6 +132,7 @@ bool PlayerNC::handleLogin(CString& pPacket)
 
 	// Read Account & Password
 	account.name = pPacket.readChars(pPacket.readGUChar()).toString();
+	account.communityName = account.name;
 	const CString password = pPacket.readChars(pPacket.readGUChar());
 
 	// Client Identity: win,"",02e2465a2bf38f8a115f6208e9938ac8,ff144a9abb9eaff4b606f0336d6d8bc5,"6.2 9200 "
