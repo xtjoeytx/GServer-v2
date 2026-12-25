@@ -9,6 +9,8 @@
 #include <UpdatePackage.h>
 #include <filesystem/FileSystem.h>
 #include <filesystem/FileSystemTypes.h>
+#include <utilities/Log.h>
+#include <utilities/StringUtils.h>
 
 ///////////////////////////////////////////////////////////////////////////////
 namespace preagonal
