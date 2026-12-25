@@ -144,6 +144,7 @@ void NPCServer::update(const TimeoutGenerator::time_point currentTime)
 		m_runTimeout.setLastTimeout(currentTime);
 		m_timedSave.setLastTimeout(currentTime);
 
+		processControlNPCs();
 		processDeletedNPCs();
 		processUnloadedNPCs();
 		return;
