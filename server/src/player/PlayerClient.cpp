@@ -526,7 +526,8 @@ bool PlayerClient::sendLogin()
 			sendPacket(CString() >> (char)PLO_RPGWINDOW << "\"Welcome to " << settings.get("name").value_or("") << ".\",\"" << CString(APP_VENDOR) << " " << CString(APP_NAME) << " programmed by " << CString(APP_CREDITS) << ".\"");
 
 		// Send the start message to the player.
-		sendPacket(CString() >> (char)PLO_STARTMESSAGE << m_server->getServerMessage());
+		if (m_server->Generation != ServerGeneration::MODERN)
+			sendPacket(CString() >> (char)PLO_STARTMESSAGE << m_server->getServerMessage());
 
 		// This will allow serverwarp and some other things, for some reason.
 		sendPacket(CString() >> (char)PLO_SERVERTEXT);
