@@ -26,7 +26,18 @@ void IRCService::processSendText(const ScriptObject& source, const std::string_v
 
 	const auto server = BabyDI::Get<Server>();
 	auto& list = server->getServerList();
-	list.sendText(source, caller, type, option, params);
+
+	if (option == "join"sv)
+	{
+		// Works around a client bug where it packs all the channels to join inside a single parameter, then a trailing second parameter.
+		std::string_view paramsView{params};
+		const auto channel = string::extractCSVToken(paramsView);
+		list.sendText(source, caller, type, option, channel);
+	}
+	else
+	{
+		list.sendText(source, caller, type, option, params);
+	}
 }
 
 void IRCService::processResponse(const ScriptObject& source, const std::string_view caller, const std::string_view type, const std::string_view option, const std::string_view params)
@@ -90,9 +101,21 @@ void IRCService::processResponse(const ScriptObject& source, const std::string_v
 					player->removeChatChannel(channel);
 			}
 			else if (option == "join"sv)
-				player->addChatChannel(split[0]);
+			{
+				for (const auto& channel : split)
+				{
+					if (!channel.empty())
+						player->addChatChannel(channel);
+				}
+			}
 			else if (option == "part"sv)
-				player->removeChatChannel(split[0]);
+			{
+				for (const auto& channel : split)
+				{
+					if (!channel.empty())
+						player->removeChatChannel(channel);
+				}
+			}
 			// privmsg
 			// notice
 		}

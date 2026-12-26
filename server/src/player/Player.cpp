@@ -1888,7 +1888,7 @@ HandlePacketResult Player::msgPLI_PRIVATEMESSAGE(CString& pPacket)
 			auto pmPlayer = getExternalPlayer(pmPlayerId);
 			if (pmPlayer != nullptr)
 			{
-				log::printLine(log::server, "Sending PM to global player: {}.", pmPlayer->account.character.nickName);
+				log::printLine(log::server, "Sending PM to global player: '{}' ({}).", pmPlayer->account.character.nickName, pmPlayer->account.name);
 
 				// Don't send the fully constructed message to external players, just keep it formatted as-is.
 				sendPrivateMessageToExternalPlayer(pmPlayer->getServerName(), pmPlayer->account.name, pmMessage);

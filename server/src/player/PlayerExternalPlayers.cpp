@@ -138,7 +138,7 @@ void Player::updateExternalPlayer(const std::string_view serverName, const std::
 	}
 }
 
-void Player::sendPrivateMessageToExternalPlayer(std::string_view serverName, std::string_view externalAccount, std::string_view message) const
+void Player::sendPrivateMessageToExternalPlayer(const std::string_view serverName, const std::string_view externalAccount, const std::string_view message) const
 {
 	const auto output = string::toCSVFromPack(
 		serverName,
