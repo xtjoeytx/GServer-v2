@@ -1272,7 +1272,7 @@ void Player::sendPrivateMessage(const PlayerID from, const std::string_view mess
 	if (message.empty())
 		return;
 
-	if (message.starts_with("\"\","))
+	if (!isExternal() && message.starts_with("\"\","))
 		sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)from << message);
 	else
 	{
@@ -1286,7 +1286,10 @@ void Player::sendPrivateMessage(const PlayerID from, const std::string_view mess
 		if (!finalMessage.starts_with("\"\","))
 			finalMessage = "\"\"," + finalMessage;
 
-		sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)from << finalMessage);
+		if (!isExternal())
+			sendPacket(CString() >> (char)PLO_PRIVATEMESSAGE >> (short)from << finalMessage);
+		else if (const auto fromPlayer = m_server->getPlayer(from); fromPlayer != nullptr)
+			fromPlayer->sendPrivateMessageToExternalPlayer(m_serverName, account.name, finalMessage);
 	}
 }
 
@@ -1883,36 +1886,27 @@ HandlePacketResult Player::msgPLI_PRIVATEMESSAGE(CString& pPacket)
 	// Send the message out.
 	for (const auto pmPlayerId : pmPlayers)
 	{
+		// Find the player we are PMing.
+		PlayerPtr pmPlayer = nullptr;
 		if (pmPlayerId >= PLAYERID_GEN_EXTERNAL)
+			pmPlayer = getExternalPlayer(pmPlayerId);
+		else pmPlayer = m_server->getPlayer(pmPlayerId, PLTYPE_ANYPLAYER | PLTYPE_NPCSERVER);
+
+		if (pmPlayer == nullptr || pmPlayer.get() == this) continue;
+
+		// Don't send to people who don't want mass messages.
+		if (pmPlayerCount != 1 && (pmPlayer->getProp<PlayerProp::ADDITFLAGS>().value & PLFLAG_NOMASSMESSAGE))
+			continue;
+
+		// Jailed people cannot send PMs to normal players.
+		if (jailed && !isStaff() && !pmPlayer->isStaff())
 		{
-			auto pmPlayer = getExternalPlayer(pmPlayerId);
-			if (pmPlayer != nullptr)
-			{
-				log::printLine(log::server, "Sending PM to global player: '{}' ({}).", pmPlayer->account.character.nickName, pmPlayer->account.name);
-
-				// Don't send the fully constructed message to external players, just keep it formatted as-is.
-				sendPrivateMessageToExternalPlayer(pmPlayer->getServerName(), pmPlayer->account.name, pmMessage);
-			}
+			sendPrivateMessage(pmPlayer->getId(), pmPlayer->translate("Server Message:#bFrom jail you can only send PMs to admins (RCs)."));
+			continue;
 		}
-		else
-		{
-			auto pmPlayer = m_server->getPlayer(pmPlayerId, PLTYPE_ANYPLAYER | PLTYPE_NPCSERVER);
-			if (pmPlayer == nullptr || pmPlayer.get() == this) continue;
 
-			// Don't send to people who don't want mass messages.
-			if (pmPlayerCount != 1 && (pmPlayer->getProp<PlayerProp::ADDITFLAGS>().value & PLFLAG_NOMASSMESSAGE))
-				continue;
-
-			// Jailed people cannot send PMs to normal players.
-			if (jailed && !isStaff() && !pmPlayer->isStaff())
-			{
-				sendPrivateMessage(pmPlayer->getId(), pmPlayer->translate("Server Message:#bFrom jail you can only send PMs to admins (RCs)."));
-				continue;
-			}
-
-			// Send the message.
-			pmPlayer->sendPrivateMessage(m_id, constructedMessage);
-		}
+		// Send the message.
+		pmPlayer->sendPrivateMessage(m_id, constructedMessage);
 	}
 
 	return HandlePacketResult::Handled;

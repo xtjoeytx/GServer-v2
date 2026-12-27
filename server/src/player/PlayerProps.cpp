@@ -201,6 +201,9 @@ SetResults Player::setProp(PlayerProp prop, SetBy setBy, PropertyBase* base)
 				SETPROP_SENDBACK;
 
 			result.resultFlags.set(props::SetResults::sendToAll);
+
+			// Send to the serverlist.
+			m_server->getServerList().sendPlayerPropertyUpdate(m_id, PlayerProp::NICKNAME, account.character.nickName);
 			break;
 		}
 
@@ -418,6 +421,9 @@ SetResults Player::setProp(PlayerProp prop, SetBy setBy, PropertyBase* base)
 
 			account.character.headImage = props::Limits::apply(img, props::Limits::HeadImageLength);
 			result.resultFlags.set(props::SetResults::sendToAll);
+
+			// Send to the serverlist.
+			m_server->getServerList().sendPlayerPropertyUpdate(m_id, PlayerProp::HEADIMAGE, account.character.headImage);
 			break;
 		}
 
@@ -861,6 +867,9 @@ SetResults Player::setProp(PlayerProp prop, SetBy setBy, PropertyBase* base)
 				SETPROP_RETURN_IGNORE;
 
 			m_additionalFlags = numProp->value;
+
+			// Send to the serverlist.
+			m_server->getServerList().sendPlayerPropertyUpdate(m_id, PlayerProp::ADDITFLAGS, string::to_string(m_additionalFlags));
 			break;
 		}
 
@@ -954,12 +963,17 @@ SetResults Player::setProp(PlayerProp prop, SetBy setBy, PropertyBase* base)
 			auto numProp = dynamic_cast<PropertyNumeric<GBYTE1>*>(base);
 			if (numProp == nullptr || numProp->value == m_statusMsg)
 				SETPROP_RETURN_IGNORE;
+			if (numProp->value >= m_server->cached.playerStatusList.getValue().size())
+				SETPROP_RETURN_REVERT;
 
 			m_statusMsg = numProp->value;
 			if (m_id == 0 || !m_loaded)
 				break;
 
 			result.resultFlags.set(props::SetResults::sendToAll);
+
+			// Send to the serverlist.
+			m_server->getServerList().sendPlayerPropertyUpdate(m_id, PlayerProp::PLAYERLISTSTATUS, string::to_string(m_statusMsg));
 			break;
 		}
 

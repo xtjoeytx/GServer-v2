@@ -373,26 +373,32 @@ public:
 	virtual void sendPrivateMessage(PlayerID from, std::string_view message);
 
 	// External playerlist servers.
+	[[a::inline]] std::vector<std::string>& getExternalServerList();
+	[[a::inline]] bool isWatchingExternalServer(std::string_view server) const;
 	uint8_t getExternalPlayerCategory() const { return m_externalPlayerCategory; }
 	void setExternalPlayerCategory(const PlayerListCategory val);
 	void addExternalServer(std::string_view server);
 	void removeExternalServer(std::string_view server);
 	void setExternalServerPlayers(std::string_view serverName, std::string_view csvPlayerList);
-	void updateExternalPlayer(std::string_view serverName, std::string_view accountName, std::string_view nickName);
 	void sendPrivateMessageToExternalPlayer(std::string_view serverName, std::string_view externalAccount, std::string_view message) const;
-	[[a::inline]] std::vector<std::string>& getExternalServerList();
+
+	// External players.
+	[[a::inline]] auto& getExternalPlayerList();
+	std::shared_ptr<Player> getExternalPlayer(PlayerID id, bool includeRC = true) const;
+	std::shared_ptr<Player> addExternalPlayer(std::string_view serverName, std::string_view accountName, std::string_view nickName, const std::optional<std::string_view>& headImage, const std::optional<uint8_t>& additionalFlags, const std::optional<uint8_t>& playerListStatus, PlayerListCategory category);
+	void updateExternalPlayer(std::shared_ptr<Player> externalPlayer, std::string_view serverName, std::string_view accountName, std::string_view nickName, const std::optional<std::string_view>& headImage, const std::optional<uint8_t>& additionalFlags, const std::optional<uint8_t>& playerListStatus);
+	void removeExternalPlayer(PlayerID id);
+	void removeExternalPlayer(std::string_view serverName, std::string_view accountName);
+
+	// External playerlist.
+	std::shared_ptr<Player> getExternalServerPlayer(std::string_view serverName, std::string_view externalAccountName, bool includeRC = true) const;
 
 	// External IRC.
+	std::shared_ptr<Player> getExternalChatPlayer(std::string_view serverName, std::string_view externalAccountName) const;
 	void addChatChannel(std::string_view channel);
 	void removeChatChannel(std::string_view channel);
 	void addChatChannelUser(std::string_view channel, std::string_view accountName, std::string_view nickName);
 	void removeChatChannelUser(std::string_view channel, std::string_view accountName);
-
-	std::shared_ptr<Player> addExternalPlayer(std::string_view serverName, std::string_view accountName, std::string_view nickName, const std::optional<std::string_view>& headImage, PlayerListCategory category);
-	std::shared_ptr<Player> getExternalPlayer(PlayerID id, bool includeRC = true) const;
-	std::shared_ptr<Player> getExternalServerPlayer(std::string_view serverName, std::string_view externalAccountName, bool includeRC = true) const;
-	std::shared_ptr<Player> getExternalChatPlayer(std::string_view serverName, std::string_view externalAccountName) const;
-	[[a::inline]] auto& getExternalPlayerList();
 
 public:
 	Account account;
@@ -846,6 +852,11 @@ void Player::sendPropsFromResults(std::ranges::forward_range auto&& results)
 inline std::vector<std::string>& Player::getExternalServerList()
 {
 	return m_externalServerList;
+}
+
+inline bool Player::isWatchingExternalServer(const std::string_view server) const
+{
+	return std::ranges::contains(m_externalServerList, server);
 }
 
 inline auto& Player::getExternalPlayerList()

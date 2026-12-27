@@ -2191,12 +2191,7 @@ void fn_sendpm(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& argument
 		const auto server = BabyDI::Get<Server>();
 		const auto npcserver = server->getNPCServer();
 		if (const auto player = npcserver->getPlayer(source.value().first); player != nullptr)
-		{
-			if (source.value().first >= PLAYERID_GEN_EXTERNAL)
-				npcserver->getPlayerNPCServer()->sendPrivateMessageToExternalPlayer(player->getServerName(), player->account.name, message);
-			else
-				player->sendPrivateMessage(NPCServerPlayerID, message);
-		}
+			player->sendPrivateMessage(NPCServerPlayerID, message);
 	}
 }
 

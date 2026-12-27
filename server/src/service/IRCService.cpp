@@ -62,7 +62,7 @@ void IRCService::processResponse(const ScriptObject& source, const std::string_v
 					std::string_view channelPairView{channelPair};
 					const auto channel = string::extractCSVToken(channelPairView);
 					const auto nickname = string::extractCSVToken(channelPairView);
-					player->addExternalPlayer(channel, std::format("irc:{}", channel), nickname, std::nullopt, PlayerListCategory::CHANNELCLOSED);
+					player->addExternalPlayer(channel, std::format("irc:{}", channel), nickname, std::nullopt, std::nullopt, std::nullopt, PlayerListCategory::CHANNELCLOSED);
 				}
 			}
 			else if (option == "addchanneluser"sv && split.size() > 4)

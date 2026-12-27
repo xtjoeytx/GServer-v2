@@ -464,11 +464,14 @@ void ServerList::addPlayer(const std::shared_ptr<Player>& player)
 	dataPacket >> (char)SVO_PLYRADD >> (short)player->getId() >> (char)player->getType();
 	dataPacket >> (char)PlayerProp::ACCOUNTNAME << player->getProp<PlayerProp::ACCOUNTNAME>().serialize();
 	dataPacket >> (char)PlayerProp::NICKNAME << player->getProp<PlayerProp::NICKNAME>().serialize();
-	dataPacket >> (char)PlayerProp::LEVEL << player->getProp<PlayerProp::LEVEL>().serialize();
+	dataPacket >> (char)PlayerProp::HEADIMAGE << player->getProp<PlayerProp::HEADIMAGE>().serialize();
 	dataPacket >> (char)PlayerProp::X << player->getProp<PlayerProp::X>().serialize();
 	dataPacket >> (char)PlayerProp::Y << player->getProp<PlayerProp::Y>().serialize();
-	dataPacket >> (char)PlayerProp::ALIGNMENT << player->getProp<PlayerProp::ALIGNMENT>().serialize();
+	dataPacket >> (char)PlayerProp::LEVEL << player->getProp<PlayerProp::LEVEL>().serialize();
 	dataPacket >> (char)PlayerProp::IPADDR << player->getProp<PlayerProp::IPADDR>().serialize();
+	dataPacket >> (char)PlayerProp::ALIGNMENT << player->getProp<PlayerProp::ALIGNMENT>().serialize();
+	dataPacket >> (char)PlayerProp::ADDITFLAGS << player->getProp<PlayerProp::ADDITFLAGS>().serialize();
+	dataPacket >> (char)PlayerProp::PLAYERLISTSTATUS << player->getProp<PlayerProp::PLAYERLISTSTATUS>().serialize();
 	sendPacket(dataPacket);
 }
 
@@ -492,6 +495,21 @@ void ServerList::sendPlayers()
 			player->sendPacket(CString() >> (char)PLO_SERVERLISTCONNECTED);
 		}
 	}
+}
+
+void ServerList::sendPlayerPropertyUpdate(const PlayerID playerId, const PlayerProp propId, const std::string_view propVal)
+{
+	std::string_view propertyType;
+	switch (propId)
+	{
+		case PlayerProp::NICKNAME: propertyType = "nickname"sv; break;
+		case PlayerProp::HEADIMAGE: propertyType = "headimage"sv; break;
+		case PlayerProp::PLAYERLISTSTATUS: propertyType = "playerliststatus"sv; break;
+		case PlayerProp::ADDITFLAGS: propertyType = "additionalflags"sv; break;
+		default: return;
+	}
+
+	sendTextLegacy("Listserver", "PlayerProp", string::to_string(playerId), string::toCSVFromPack(string::joinTwo(propertyType, propVal, "="sv)));
 }
 
 void ServerList::requestText(const ScriptObject& source, const std::string_view caller, const std::string_view type, const std::string_view option)
@@ -959,44 +977,81 @@ void ServerList::msgSVI_REQUESTTEXT(CString& pPacket)
 
 void ServerList::msgSVI_SENDTEXT(CString& pPacket)
 {
-	// Deprecated
+	// Deprecated for standard sendtext, but still used for listserver commands.
 
-	if (std::vector<CString> params = pPacket.gCommaStrTokens(); params.size() >= 3)
+	std::string_view messageView{pPacket.toStringView()};
+	messageView.remove_prefix(1); // Remove the packet id.
+
+	// Get the caller, type, and option, leaving the params in the messageView.
+	const auto caller = string::extractCSVToken(messageView);
+	const auto type = string::extractCSVToken(messageView);
+	const auto option = string::extractCSVToken(messageView);
+	auto params = messageView;
+
+	if (caller == "Listserver")
 	{
-		if (params[0] == "Listserver")
+		if (type == "SetRemoteIp")
 		{
-			if (params.size() == 3 && params[1] == "SetRemoteIp")
-			{
-				m_serverRemoteIp = params[2].text();
-				log::printLine(log::server, "listserver - Remote IP identified as '{}'.", m_serverRemoteIp);
+			m_serverRemoteIp = option;
+			log::printLine(log::server, "listserver - Remote IP identified as '{}'.", m_serverRemoteIp);
 
-				if (m_server->hasNPCServer())
-					m_server->getNPCServer()->setRemoteIp(m_serverRemoteIp);
-			}
-			else if (params.size() >= 4)
+			if (m_server->hasNPCServer())
+				m_server->getNPCServer()->setRemoteIp(m_serverRemoteIp);
+		}
+		else if (type == "Modify" && option == "Server")
+		{
+			const auto serverName = string::extractCSVToken(params);
+
+			while (!params.empty())
 			{
-				if (params[1] == "Modify" && params[2] == "Server")
+				const auto keyValPair = string::extractCSVToken(params);
+				const auto [key, val] = string::extractConfigParts(keyValPair, '=');
+
+				if (key == "players")
 				{
-					const std::string serverName = params[3].guntokenize().text();
+					if (int playerCount = 0; !string::toNumber<int>(val, playerCount) || playerCount < 0)
+						m_serverListCount.erase(serverName);
+					else
+						m_serverListCount[serverName] = playerCount;
+				}
+			}
+		}
+		else if (type == "ExternalPlayer")
+		{
+			const auto serverName = string::extractCSVToken(params);
 
-					for (size_t i = 4; i < params.size(); i++)
+			if (option == "Add")
+			{
+				while (!params.empty())
+				{
+					const auto playerData = string::extractCSVToken(params);
+					std::string_view playerView{playerData};
+
+					const auto account = string::extractCSVToken(playerView);
+					const auto nickname = string::extractCSVToken(playerView);
+					const auto headImage = string::extractCSVToken(playerView);
+					const auto additionalFlags = string::toNumber<uint8_t>(string::extractCSVToken(playerView));
+					const auto playerListStatus = string::toNumber<uint8_t>(string::extractCSVToken(playerView));
+
+					// Some versions of the server would send a relative file path instead of just a filename, so we need to extract the filename from the path.
+					std::filesystem::path headPath{headImage};
+
+					for (const auto& player : m_server->getPlayerList() | std::views::values)
 					{
-						params[i].guntokenizeI();
-						while (params[i].bytesLeft())
-						{
-							CString key = params[i].readString("=");
-							CString val = params[i].readString("");
-
-							if (key == "players")
-							{
-								if (const int pcount = strtoint(val); pcount < 0)
-									m_serverListCount.erase(serverName);
-								else
-								{
-									m_serverListCount[serverName] = pcount;
-								}
-							}
-						}
+						if (player->isWatchingExternalServer(serverName))
+							player->addExternalPlayer(serverName, account, nickname, headPath.filename().string(), additionalFlags, playerListStatus, PlayerListCategory::EXTERNAL);
+					}
+				}
+			}
+			else if (option == "Remove")
+			{
+				while (!params.empty())
+				{
+					const auto account = string::extractCSVToken(params);
+					for (const auto& player : m_server->getPlayerList() | std::views::values)
+					{
+						if (player->isWatchingExternalServer(serverName))
+							player->removeExternalPlayer(serverName, account);
 					}
 				}
 			}
@@ -1033,12 +1088,17 @@ void ServerList::msgSVI_PMPLAYER(CString& pPacket)
 	const auto caller = string::extractCSVToken(data);	// GraalEngine
 	const auto type = string::extractCSVToken(data);	// pmplayer
 	const auto option = string::extractCSVToken(data);	// account
-	const auto message = data;
+	std::string message{data};
+
+	// Fix problems where the initial blank param is NOT quoted.
+	// It should always be quoted.
+	if (message.starts_with(','))
+		message.insert(0, "\"\"");;
 
 	if (const auto p = m_server->getPlayer(option, PLTYPE_ANYPLAYER | PLTYPE_NPCSERVER); p != nullptr)
 	{
 		p->addExternalServer(servername);
-		p->updateExternalPlayer(servername, account, nickname);
+		p->addExternalPlayer(servername, account, nickname, std::nullopt, std::nullopt, std::nullopt, PlayerListCategory::EXTERNAL);
 		if (const auto tmpPlyr = p->getExternalServerPlayer(servername, account); tmpPlyr != nullptr)
 			p->sendPrivateMessage(tmpPlyr->getId(), message);
 	}

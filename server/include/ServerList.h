@@ -14,6 +14,7 @@
 #include <CString.h>
 
 #include <BabyDI.h>
+#include <player/PlayerProps.h>
 #include <utilities/CommonTypes.h>
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -61,6 +62,7 @@ public:
 	void addPlayer(const std::shared_ptr<Player>& player);
 	void deletePlayer(const std::shared_ptr<Player>& player);
 	void sendPlayers();
+	void sendPlayerPropertyUpdate(PlayerID playerId, PlayerProp propId, std::string_view propVal);
 
 	void requestText(const ScriptObject& source, std::string_view caller, std::string_view type, std::string_view option);
 	void sendText(const ScriptObject& source, std::string_view caller, std::string_view type, std::string_view option, std::string_view params);
