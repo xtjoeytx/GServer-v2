@@ -8,9 +8,11 @@
 + GS1 NPC-server support with serverside scripting and events
 + GS1 compliance options to enable or disable non-standard commands (see scriptengine-gs1.txt)
 + Full, proper gmap support
-+ Added support for heightmap-based gmap terrain
++ Added support for heightmap-based gmap terrain (the 3D levels stuff)
 + Serverside NPC showimg, projectiles / shoot tracking, and move commands
 + Scripted items for all item types, not just "gralats"
++ Clientside GS2 support for v4 clients
++ GS2 checksums implemented, letting clients use cached bytecode
 + New internal filesystem keeps track of file changes and automatically reloads modified files, letting you change levels on the fly when locally hosting
 + Introduced "server generations", which simplifies server setup and will help segment incompatible client changes in the future
 + Added "Kingdom" mode toggle that disables classic interactions and forces a fully scripted experience

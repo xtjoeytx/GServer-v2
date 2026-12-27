@@ -963,29 +963,6 @@ void ServerList::msgSVI_SENDTEXT(CString& pPacket)
 
 	if (std::vector<CString> params = pPacket.gCommaStrTokens(); params.size() >= 3)
 	{
-		/*
-		if (params[0] == "GraalEngine")
-		{
-			if (params[1] == "irc")
-			{
-				if (params.size() == 6 && params[2] == "privmsg")
-				{
-					const std::string channel = params[4].guntokenize().text();
-					const CString tmpData = CString(",irc,privmsg,") << params[3].gtokenize() << "," << params[4].gtokenize() << "," << params[5].gtokenize();
-
-					for (const auto& pl : m_server->getPlayerList() | std::views::values)
-					{
-						if (pl->inChatChannel(channel))
-						{
-							CString weapon = pl->isClient() ? "-Serverlist_Chat" : "GraalEngine";
-							pl->sendPacket(CString() >> (char)PLO_SERVERTEXT << weapon << tmpData);
-						}
-					}
-				}
-			}
-		}
-		else
-		*/
 		if (params[0] == "Listserver")
 		{
 			if (params.size() == 3 && params[1] == "SetRemoteIp")
@@ -1063,7 +1040,7 @@ void ServerList::msgSVI_PMPLAYER(CString& pPacket)
 		p->addExternalServer(servername);
 		p->updateExternalPlayer(servername, account, nickname);
 		if (const auto tmpPlyr = p->getExternalServerPlayer(servername, account); tmpPlyr != nullptr)
-			p->sendPrivateMessage(tmpPlyr->getId(), std::format("\"\",\"Private message:\",{}", message));
+			p->sendPrivateMessage(tmpPlyr->getId(), message);
 	}
 }
 
