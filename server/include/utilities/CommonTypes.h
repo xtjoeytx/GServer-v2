@@ -598,7 +598,7 @@ auto toCSVFromPack(Args&&... args)
 #endif
 
 #define RETURN_CONSTRUCTPROPSFOR_CONSTEXPR(prop, type, ...) \
-	if constexpr (P == prop) return type{values...};
+	if constexpr (P == prop) { type t{values...}; t.sanitize(); return t; }
 #define RETURN_GETPROP_CONSTEXPR(prop, type, ...) \
 	if constexpr (P == prop) return type{__VA_ARGS__};
 

@@ -52,7 +52,14 @@ bool exBodyColorsEnabled()
 	return server->cached.enableExBodyColors.getValue();
 }
 
-static void sanitize(std::string& value)
+static void sanitizeString(std::string& value)
+{
+	string::trimMutate(value);
+	string::eraseCharsMutate(value, "\r"sv);
+	std::ranges::replace(value, '\n', '\xa7');
+}
+
+static void sanitizeStringKeepNewlines(std::string& value)
 {
 	string::trimMutate(value);
 	string::eraseCharsMutate(value, "\r"sv);
@@ -78,7 +85,12 @@ void PropertyString::deserialize(CString& data)
 void PropertyString::apply(const GameValue& gameValue)
 {
 	value = gameValue.getCopy<std::string>().value_or(""s);
-	sanitize(value);
+	sanitize();
+}
+
+void PropertyString::sanitize()
+{
+	sanitizeString(value);
 }
 
 std::format_context::iterator PropertyString::format(std::format_context& ctx) const
@@ -150,7 +162,12 @@ void PropertySwordPower::deserialize(CString& data)
 void PropertySwordPower::apply(const GameValue& gameValue)
 {
 	image = gameValue.getCopy<std::string>().value_or(""s);
-	sanitize(image);
+	sanitize();
+}
+
+void PropertySwordPower::sanitize()
+{
+	sanitizeString(image);
 }
 
 std::format_context::iterator PropertySwordPower::format(std::format_context& ctx) const
@@ -215,7 +232,12 @@ void PropertyShieldPower::deserialize(CString& data)
 void PropertyShieldPower::apply(const GameValue& gameValue)
 {
 	image = gameValue.getCopy<std::string>().value_or(""s);
-	sanitize(image);
+	sanitize();
+}
+
+void PropertyShieldPower::sanitize()
+{
+	sanitizeString(image);
 }
 
 std::format_context::iterator PropertyShieldPower::format(std::format_context& ctx) const
@@ -284,12 +306,25 @@ void PropertyGaniOrBowGif::apply(const GameValue& gameValue)
 		if (bowGif.has_value())
 			currentBowPower = bowGif.value().second;
 		bowGif = std::make_pair(gameValue.getCopy<std::string>().value_or(""s), currentBowPower);
-		sanitize(bowGif.value().first);
 	}
 	else
 	{
 		gani = gameValue.getCopy<std::string>().value_or(""s);
-		sanitize(gani.value());
+	}
+	sanitize();
+}
+
+void PropertyGaniOrBowGif::sanitize()
+{
+	if (getServerGeneration() == ServerGeneration::CLASSIC)
+	{
+		if (bowGif.has_value())
+			sanitizeString(bowGif.value().first);
+	}
+	else
+	{
+		if (gani.has_value())
+			sanitizeString(gani.value());
 	}
 }
 
@@ -340,7 +375,13 @@ void PropertyHeadGif::deserialize(CString& data)
 void PropertyHeadGif::apply(const GameValue& gameValue)
 {
 	image = gameValue.getCopy<std::string>().value_or(""s);
-	sanitize(std::get<std::string>(image));
+	sanitize();
+}
+
+void PropertyHeadGif::sanitize()
+{
+	if (std::holds_alternative<std::string>(image))
+		sanitizeString(std::get<std::string>(image));
 }
 
 std::format_context::iterator PropertyHeadGif::format(std::format_context& ctx) const
@@ -388,6 +429,10 @@ void PropertyEloRating::apply(const GameValue& gameValue)
 	deviation = static_cast<float>(values[1]);
 }
 
+void PropertyEloRating::sanitize()
+{
+}
+
 std::format_context::iterator PropertyEloRating::format(std::format_context& ctx) const
 {
 	return std::format_to(ctx.out(), "rating: {:.2f}, deviation: {:.2f}", rating, deviation);
@@ -410,6 +455,10 @@ void PropertyAttachNPC::deserialize(CString& data)
 void PropertyAttachNPC::apply(const GameValue& gameValue)
 {
 	npcId = static_cast<NPCID>(gameValue.getCopy<double>().value_or(0));
+}
+
+void PropertyAttachNPC::sanitize()
+{
 }
 
 std::format_context::iterator PropertyAttachNPC::format(std::format_context& ctx) const
@@ -441,6 +490,10 @@ void PropertyPixelCoordinate::deserialize(CString& data)
 void PropertyPixelCoordinate::apply(const GameValue& gameValue)
 {
 	pixelCoordinate = static_cast<int16_t>(gameValue.getCopy<double>().value_or(0) * 16);
+}
+
+void PropertyPixelCoordinate::sanitize()
+{
 }
 
 std::format_context::iterator PropertyPixelCoordinate::format(std::format_context& ctx) const
@@ -481,6 +534,10 @@ void PropertyPixelCoordinateZ::apply(const GameValue& gameValue)
 {
 	pixelCoordinate = static_cast<int16_t>(gameValue.getCopy<double>().value_or(0) * 16);
 	fixCoordinate();
+}
+
+void PropertyPixelCoordinateZ::sanitize()
+{
 }
 
 std::format_context::iterator PropertyPixelCoordinateZ::format(std::format_context& ctx) const
@@ -526,6 +583,10 @@ void PropertyTileCoordinate::apply(const GameValue& gameValue)
 	pixelCoordinate = static_cast<int16_t>(gameValue.getCopy<double>().value_or(0) * 16);
 }
 
+void PropertyTileCoordinate::sanitize()
+{
+}
+
 std::format_context::iterator PropertyTileCoordinate::format(std::format_context& ctx) const
 {
 	return std::format_to(ctx.out(), "tile: {:.2f} (pixel: {})", static_cast<float>(pixelCoordinate) / 16.0f, pixelCoordinate);
@@ -559,6 +620,10 @@ void PropertyTileCoordinateZ::apply(const GameValue& gameValue)
 	fixCoordinate();
 }
 
+void PropertyTileCoordinateZ::sanitize()
+{
+}
+
 std::format_context::iterator PropertyTileCoordinateZ::format(std::format_context& ctx) const
 {
 	if (!pixelCoordinate.has_value())
@@ -583,7 +648,12 @@ void PropertyGS1Script::deserialize(CString& data)
 void PropertyGS1Script::apply(const GameValue& gameValue)
 {
 	script = gameValue.getCopy<std::string>().value_or(""s);
-	sanitize(script);
+	sanitize();
+}
+
+void PropertyGS1Script::sanitize()
+{
+	sanitizeStringKeepNewlines(script);
 }
 
 std::format_context::iterator PropertyGS1Script::format(std::format_context& ctx) const
@@ -624,6 +694,10 @@ void PropertyImagePart::apply(const GameValue& gameValue)
 	imagePart.size = {static_cast<uint8_t>(values[2]), static_cast<uint8_t>(values[3])};
 }
 
+void PropertyImagePart::sanitize()
+{
+}
+
 std::format_context::iterator PropertyImagePart::format(std::format_context& ctx) const
 {
 	return std::format_to(ctx.out(), "pos: ({}, {}), size: ({}, {})", imagePart.position.x(), imagePart.position.y(), imagePart.size.width(), imagePart.size.height());
@@ -658,6 +732,10 @@ void PropertySprite::apply(const GameValue& gameValue)
 	const auto value = static_cast<uint8_t>(gameValue.getCopy<double>().value_or(0.0));
 	sprite = value >> 2;
 	direction = value & 0b0000'0011;
+}
+
+void PropertySprite::sanitize()
+{
 }
 
 std::format_context::iterator PropertySprite::format(std::format_context& ctx) const

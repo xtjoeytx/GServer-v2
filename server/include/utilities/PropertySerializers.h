@@ -199,6 +199,7 @@ struct PropertyBase
 	[[nodiscard]] virtual CString serialize() const = 0;
 	virtual void deserialize(CString& data) = 0;
 	virtual void apply(const GameValue& gameValue) = 0;
+	virtual void sanitize() = 0;
 	virtual std::format_context::iterator format(std::format_context& ctx) const = 0;
 };
 
@@ -220,6 +221,11 @@ struct PropertyVoid : public PropertyBase
 	void apply(const GameValue& gameValue) override
 	{
 		// No data to apply, so do nothing.
+	}
+
+	void sanitize() override
+	{
+		// No data to sanitize, so do nothing.
 	}
 
 	std::format_context::iterator format(std::format_context& ctx) const override
@@ -247,6 +253,11 @@ struct PropertyUnsafeByte : public PropertyBase
 	void apply(const GameValue& gameValue) override
 	{
 		value = static_cast<uint8_t>(gameValue.getCopy<double>().value_or(0.0));
+	}
+
+	void sanitize() override
+	{
+		// No sanitization needed.
 	}
 
 	std::format_context::iterator format(std::format_context& ctx) const override
@@ -279,6 +290,11 @@ struct PropertyNumeric : public PropertyBase
 		value = static_cast<T>(gameValue.getCopy<double>().value_or(0.0));
 	}
 
+	void sanitize() override
+	{
+		// No sanitization needed.
+	}
+
 	std::format_context::iterator format(std::format_context& ctx) const override
 	{
 		return std::format_to(ctx.out(), "value: {}", value);
@@ -299,6 +315,7 @@ struct PropertyString : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::string value;
@@ -326,6 +343,7 @@ struct PropertySwordPower : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::string image;
@@ -345,6 +363,7 @@ struct PropertyShieldPower : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::string image;
@@ -366,6 +385,7 @@ struct PropertyGaniOrBowGif : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::optional<std::string> gani;
@@ -383,6 +403,7 @@ struct PropertyHeadGif : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::variant<uint8_t, std::string> image;
@@ -463,6 +484,11 @@ struct PropertyArray : public PropertyBase
 		}
     }
 
+	void sanitize() override
+	{
+		// No sanitization needed.
+	}
+
 	std::format_context::iterator format(std::format_context& ctx) const override
 	{
 		std::ostringstream out;
@@ -495,6 +521,7 @@ struct PropertyEloRating : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	float rating = 1500.0f;
@@ -511,6 +538,7 @@ struct PropertyAttachNPC : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	uint8_t type = 0;
@@ -526,6 +554,7 @@ struct PropertyPixelCoordinate : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	int16_t pixelCoordinate = 0;
@@ -545,6 +574,7 @@ struct PropertyPixelCoordinateZ : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::optional<int16_t> pixelCoordinate = 0;
@@ -560,6 +590,7 @@ struct PropertyTileCoordinate : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	int16_t pixelCoordinate = 0;
@@ -579,6 +610,7 @@ struct PropertyTileCoordinateZ : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::optional<int16_t> pixelCoordinate;
@@ -595,6 +627,7 @@ struct PropertyGS1Script : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	std::string script;
@@ -673,6 +706,11 @@ struct PropertyHurtDxDy : public PropertyBase
 		hurtDY = static_cast<int8_t>(dy * MidPoint);
 	}
 
+	void sanitize() override
+	{
+		// No sanitization needed.
+	}
+
 	std::format_context::iterator format(std::format_context& ctx) const override
 	{
 		auto [dx, dy] = getAsTiles();
@@ -706,6 +744,7 @@ struct PropertyImagePart : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	ImagePartRectangle imagePart;
@@ -721,6 +760,7 @@ struct PropertySprite : public PropertyBase
 	[[nodiscard]] CString serialize() const override;
 	void deserialize(CString& data) override;
 	void apply(const GameValue& gameValue) override;
+	void sanitize() override;
 	std::format_context::iterator format(std::format_context& ctx) const override;
 
 	uint8_t sprite = 0;
@@ -775,6 +815,11 @@ struct PropertyColors : public PropertyArray<GBYTE1, 8>
 				values[i] = std::clamp(static_cast<ValueType>(vec[i]), static_cast<ValueType>(0), static_cast<ValueType>(maxValue));
 			}
 		}
+	}
+
+	void sanitize() override
+	{
+		// No sanitization needed.
 	}
 
 	std::format_context::iterator format(std::format_context& ctx) const override
