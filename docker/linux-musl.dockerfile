@@ -8,14 +8,11 @@ ARG TARGETARCH
 # - ROOT -
 USER 0
 
+# 1. Install dependencies and build vcpkg
 ENV VCPKG_ROOT=/tmp/gserver/vcpkg
 ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 ENV VCPKG_DISABLE_METRICS=1
-
-COPY --chown=1001:1001 ./ /tmp/gserver
-
-RUN ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
-    && apk add --update --virtual .gserver-build-dependencies \
+RUN apk add --update --virtual .gserver-build-dependencies \
         cmake \
         gcc \
         g++ \
@@ -38,7 +35,27 @@ RUN ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
     && cd $VCPKG_ROOT \
     && git checkout 1600ce2ba1b6b621bfc5a31a785c4963b817a1c7 \
     && git fetch origin 1600ce2ba1b6b621bfc5a31a785c4963b817a1c7 \
-    && sh bootstrap-vcpkg.sh -disableMetrics \
+    && sh bootstrap-vcpkg.sh -disableMetrics
+
+WORKDIR /tmp/gserver
+
+# 2. Copy over vcpkg manifest and overlays
+COPY --chown=1001:1001 --parents vcpkg.json vcpkg-overlays/ ./
+
+# 3. Install dependencies using BuildKit cache mounts for downloads and compiled binaries
+ENV VCPKG_DEFAULT_BINARY_CACHE=/var/cache/vcpkg/archives
+ENV VCPKG_DOWNLOADS=/var/cache/vcpkg/downloads
+ENV VCPKG_OVERLAY_PORTS=/tmp/gserver/vcpkg-overlays/ports
+RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
+    --mount=type=cache,target=/var/cache/vcpkg/downloads \
+    ARCH=`echo $TARGETARCH | sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
+    && $VCPKG_ROOT/vcpkg install --triplet ${ARCH}-linux
+
+# 4. Copy over source code and build GServer
+COPY --chown=1001:1001 ./ ./
+RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
+    --mount=type=cache,target=/var/cache/vcpkg/downloads \
+    ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
     && chmod 777 -R /tmp/gserver \
     && cd /tmp/gserver \
     && cmake -GNinja -S/tmp/gserver -B/tmp/gserver/build --preset "Linux Release" -DMUSL=ON -DCMAKE_BUILD_TYPE:STRING=Release -DVCPKG_TARGET_TRIPLET:STRING=${ARCH}-linux -DVER_EXTRA=${VER_EXTRA} -DWOLFSSL=ON -DUPNP=OFF -DCMAKE_CXX_FLAGS_RELEASE="-O3 -ffast-math" \

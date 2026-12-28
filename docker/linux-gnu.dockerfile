@@ -5,19 +5,36 @@ ARG TARGETARCH
 # - ROOT -
 USER 0
 
+# 1. Install dependencies and build vcpkg
 ENV VCPKG_ROOT=/tmp/gserver/vcpkg
 ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 ENV VCPKG_DISABLE_METRICS=1
-
-COPY --chown=1001:1001 ./ /tmp/gserver
-
-RUN ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
-    && apt update \
+RUN apt update \
     && apt install -y libssl-dev libzstd-dev cmake git ninja-build openjdk-21-jre gcc g++ \
     && git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
 	&& cd $VCPKG_ROOT \
-	&& sh bootstrap-vcpkg.sh -disableMetrics \
-	&& chmod 777 -R /tmp/gserver \
+	&& sh bootstrap-vcpkg.sh -disableMetrics
+
+WORKDIR /tmp/gserver
+
+# 2. Copy over vcpkg manifest and overlays
+COPY --chown=1001:1001 --parents vcpkg.json vcpkg-overlays/ ./
+
+# 3. Install dependencies using BuildKit cache mounts for downloads and compiled binaries
+ENV VCPKG_DEFAULT_BINARY_CACHE=/var/cache/vcpkg/archives
+ENV VCPKG_DOWNLOADS=/var/cache/vcpkg/downloads
+ENV VCPKG_OVERLAY_PORTS=/tmp/gserver/vcpkg-overlays/ports
+RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
+    --mount=type=cache,target=/var/cache/vcpkg/downloads \
+    ARCH=`echo $TARGETARCH | sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
+    && $VCPKG_ROOT/vcpkg install --triplet ${ARCH}-linux
+
+# 4. Copy over source code and build GServer
+COPY --chown=1001:1001 ./ ./
+RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
+    --mount=type=cache,target=/var/cache/vcpkg/downloads \
+    ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
+    && chmod 777 -R /tmp/gserver \
 	&& cd /tmp/gserver \
 	&& cmake -GNinja -S/tmp/gserver -B/tmp/gserver/build --preset "Linux Release" -DCMAKE_BUILD_TYPE:STRING=Release -DVCPKG_TARGET_TRIPLET:STRING=${ARCH}-linux -DSTATIC=ON -DVER_EXTRA=${VER_EXTRA} -DWOLFSSL=ON -DUPNP=OFF -DCMAKE_CXX_FLAGS_RELEASE="-O3 -ffast-math" \
 	&& cmake --build /tmp/gserver/build --target clean \

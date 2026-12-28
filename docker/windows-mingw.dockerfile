@@ -8,6 +8,7 @@ ARG TARGETARCH
 # - ROOT -
 USER 0
 
+# 1. Install dependencies and build vcpkg
 ENV VCPKG_ROOT=/tmp/gserver/vcpkg
 ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 ENV VCPKG_DISABLE_METRICS=1
@@ -15,11 +16,7 @@ ENV VCPKG_DISABLE_METRICS=1
 # Something is preventing this from being set via CMakePresets.json, so just force it.
 ENV CMAKE_TOOLCHAIN_FILE=/tmp/gserver/vcpkg/scripts/buildsystems/vcpkg.cmake
 
-COPY --chown=1001:1001 ./ /tmp/gserver
-
-
-RUN ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
-    && apt update \
+RUN apt update \
     && apt install -y wget \
 	&& wget -q https://github.com/berkley4/icu-74-debian/releases/download/74.2-2/libicu74_74.2-2_amd64.deb \
 	&& wget -q https://github.com/PowerShell/PowerShell/releases/download/v7.5.2/powershell_7.5.2-1.deb_amd64.deb \
@@ -33,7 +30,27 @@ RUN ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
     && ln -s /usr/x86_64-w64-mingw32ucrt/include/windows.h /usr/x86_64-w64-mingw32ucrt/include/Windows.h \
     && git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
 	&& cd $VCPKG_ROOT \
-	&& sh bootstrap-vcpkg.sh -disableMetrics \
+	&& sh bootstrap-vcpkg.sh -disableMetrics
+
+WORKDIR /tmp/gserver
+
+# 2. Copy over vcpkg manifest and overlays
+COPY --chown=1001:1001 --parents vcpkg.json vcpkg-overlays/ ./
+
+# 3. Install dependencies using BuildKit cache mounts for downloads and compiled binaries
+ENV VCPKG_DEFAULT_BINARY_CACHE=/var/cache/vcpkg/archives
+ENV VCPKG_DOWNLOADS=/var/cache/vcpkg/downloads
+ENV VCPKG_OVERLAY_PORTS=/tmp/gserver/vcpkg-overlays/ports
+RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
+    --mount=type=cache,target=/var/cache/vcpkg/downloads \
+    ARCH=`echo $TARGETARCH | sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
+    && $VCPKG_ROOT/vcpkg install --triplet ${ARCH}-mingw-static
+
+# 4. Copy over source code and build GServer
+COPY --chown=1001:1001 ./ ./
+RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
+    --mount=type=cache,target=/var/cache/vcpkg/downloads \
+    ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
 	&& chmod 777 -R /tmp/gserver \
 	&& cd /tmp/gserver \
 	&& cmake -GNinja -S/tmp/gserver -B/tmp/gserver/build --preset "Release MINGW" -DCMAKE_BUILD_TYPE:STRING=Release -DVCPKG_TARGET_TRIPLET:STRING=${ARCH}-mingw-static -DSTATIC=ON -DVER_EXTRA=${VER_EXTRA} -DWOLFSSL=ON -DCMAKE_CXX_FLAGS_RELEASE="-O3 -ffast-math" \
