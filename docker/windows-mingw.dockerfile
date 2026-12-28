@@ -17,18 +17,22 @@ RUN wget https://packages.microsoft.com/config/debian/13/packages-microsoft-prod
 	&& sudo dpkg -i packages-microsoft-prod.deb \
 	&& rm packages-microsoft-prod.deb \
 	&& apt update \
-    && apt install -y wget dotnet-sdk-11.0 \
+	&& apt install -y wget dotnet-sdk-11.0 \
 	&& wget -q https://github.com/berkley4/icu-74-debian/releases/download/74.2-2/libicu74_74.2-2_amd64.deb \
 	&& wget -q https://github.com/PowerShell/PowerShell/releases/download/v7.5.2/powershell_7.5.2-1.deb_amd64.deb \
-    && apt -y install ./libicu74_74.2-2_amd64.deb \
-    && apt -y install ./powershell_7.5.2-1.deb_amd64.deb \
+	&& apt -y install ./libicu74_74.2-2_amd64.deb \
+	&& apt -y install ./powershell_7.5.2-1.deb_amd64.deb \
 	&& rm ./libicu74_74.2-2_amd64.deb \
 	&& rm ./powershell_7.5.2-1.deb_amd64.deb \
-    && apt update \
-    && apt install -y powershell libssl-dev libzstd-dev cmake git ninja-build openjdk-21-jre zig \
-    && ln -s /usr/x86_64-w64-mingw32ucrt/include/wincrypt.h /usr/x86_64-w64-mingw32ucrt/include/Wincrypt.h \
-    && ln -s /usr/x86_64-w64-mingw32ucrt/include/windows.h /usr/x86_64-w64-mingw32ucrt/include/Windows.h \
-    && git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
+	&& apt update \
+	&& apt install -y powershell libssl-dev libzstd-dev cmake git ninja-build openjdk-21-jre \
+	&& wget https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz \
+	&& tar -xf zig-x86_64-linux-0.17.1.tar.xz \
+	&& sudo mv zig-x86_64-linux-0.17.1 /usr/local/zig \
+	&& export PATH="/usr/local/zig:$PATH" \
+	&& ln -s /usr/x86_64-w64-mingw32ucrt/include/wincrypt.h /usr/x86_64-w64-mingw32ucrt/include/Wincrypt.h \
+	&& ln -s /usr/x86_64-w64-mingw32ucrt/include/windows.h /usr/x86_64-w64-mingw32ucrt/include/Windows.h \
+	&& git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
 	&& cd $VCPKG_ROOT \
 	&& sh bootstrap-vcpkg.sh -disableMetrics
 
@@ -55,8 +59,8 @@ RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
 COPY --chown=1001:1001 ./ ./
 ARG VER_EXTRA
 RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
-    --mount=type=cache,target=/var/cache/vcpkg/downloads \
-    ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
+	--mount=type=cache,target=/var/cache/vcpkg/downloads \
+	ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
 	&& chmod 777 -R /tmp/gserver \
 	&& cd /tmp/gserver \
 	&& cmake -GNinja -S/tmp/gserver -B/tmp/gserver/build --preset "Release MINGW" -DCMAKE_BUILD_TYPE:STRING=Release -DVCPKG_TARGET_TRIPLET:STRING=${ARCH}-mingw-static -DSTATIC=ON -DVER_EXTRA=${VER_EXTRA} -DWOLFSSL=ON -DCMAKE_CXX_FLAGS_RELEASE="-O3 -ffast-math" \
