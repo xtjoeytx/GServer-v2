@@ -894,7 +894,7 @@ HandlePacketResult PlayerRC::msgPLI_RC_PLAYERRIGHTSSET(CString& pPacket)
 			n_adminRights |= PLPERM_SETRIGHTS;
 	}
 
-	const auto changed_rights = account.adminRights ^ n_adminRights;
+	const auto changed_rights = p->account.adminRights ^ n_adminRights;
 	p->account.adminRights = n_adminRights;
 
 	const std::string adminIp = pPacket.readChars(pPacket.readGUChar()).toString();
