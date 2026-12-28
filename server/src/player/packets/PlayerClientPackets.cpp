@@ -760,7 +760,7 @@ HandlePacketResult PlayerClient::msgPLI_OPENCHEST(CString& pPacket)
 				const LevelItemType chestItem = chest.value()->item;
 				setPropsFromPacket(CString() << LevelItem::getItemPlayerProp(chestItem, this), props::SetBy::SERVER);
 				sendPacket(CString() >> (char)PLO_LEVELCHEST >> (char)1 >> (char)cX >> (char)cY);
-				account.savedChests.insert(std::make_pair(level->levelName, chestPos));
+				account.savedChests.insert(std::make_pair(levelName, chestPos));
 			}
 		}
 	}
