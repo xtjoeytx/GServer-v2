@@ -1393,6 +1393,7 @@ std::shared_ptr<Level> Server::findGmapForLevel(const std::string_view levelName
 	}
 
 	// Check if this level belongs to a gmap.
+	auto spGroup = std::format("sp.{}", player->account.name);
 	auto [iter, end] = m_gmapLevels.equal_range(levelName);
 	while (iter != end)
 	{
@@ -1405,7 +1406,7 @@ std::shared_ptr<Level> Server::findGmapForLevel(const std::string_view levelName
 					return level;
 
 				// If this is a singleplayer map, and our account matches, use this one.
-				if (level->isSinglePlayer && player->account.name == level->groupMapName)
+				if (level->isSinglePlayer && spGroup == level->groupMapName)
 					return level;
 			}
 
