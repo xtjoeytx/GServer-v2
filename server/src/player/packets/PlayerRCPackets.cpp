@@ -888,7 +888,7 @@ HandlePacketResult PlayerRC::msgPLI_RC_PLAYERRIGHTSSET(CString& pPacket)
 	// Don't allow you to remove your own PLPERM_MODIFYSTAFFACCOUNT or PLPERM_SETRIGHTS.
 	if (string::equalsi(p->account.name, this->account.name))
 	{
-		if ((n_adminRights & PLPERM_MODIFYSTAFFACCOUNT) == 0)
+		if (account.hasRight(PLPERM_MODIFYSTAFFACCOUNT) && (n_adminRights & PLPERM_MODIFYSTAFFACCOUNT) == 0)
 			n_adminRights |= PLPERM_MODIFYSTAFFACCOUNT;
 		if ((n_adminRights & PLPERM_SETRIGHTS) == 0)
 			n_adminRights |= PLPERM_SETRIGHTS;
