@@ -967,7 +967,7 @@ public:
 	std::optional<ScriptObject> source;
 
 	/// @brief The variable store map.
-	string_map<std::shared_ptr<GameVariable>> store;
+	string_ordered_map<std::shared_ptr<GameVariable>> store;
 };
 
 //----------------------------
