@@ -44,7 +44,12 @@ ENV VCPKG_OVERLAY_PORTS=/tmp/gserver/vcpkg-overlays/ports
 RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
     --mount=type=cache,target=/var/cache/vcpkg/downloads \
     ARCH=`echo $TARGETARCH | sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
-    && $VCPKG_ROOT/vcpkg install --triplet ${ARCH}-mingw-static
+	&& { $VCPKG_ROOT/vcpkg install --triplet "${ARCH}-mingw-static" || { \
+		status=$? \
+		cat "/tmp/gserver/vcpkg/buildtrees/gs2compiler/dotnet-publish-${ARCH}-mingw-static-out.log" \
+			"/tmp/gserver/vcpkg/buildtrees/gs2compiler/dotnet-publish-${ARCH}-mingw-static-err.log" \
+		exit "$status" \
+	}; }
 
 # 4. Copy over source code and build GServer
 COPY --chown=1001:1001 ./ ./
