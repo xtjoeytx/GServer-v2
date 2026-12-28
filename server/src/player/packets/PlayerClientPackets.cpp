@@ -82,7 +82,7 @@ HandlePacketResult PlayerClient::msgPLI_LEVELWARP(CString& pPacket)
 				{
 					// Send the static data first.
 					const auto subLevel = level->getSubLevelByName(newLevel);
-					success = sendStaticLevelData(subLevel->staticData.lock(), subLevel, modTime);
+					success = subLevel != nullptr && sendStaticLevelData(subLevel->staticData.lock(), subLevel, modTime);
 
 					// Now warp.
 					success = success && warp(level, toPixelPosition(Level::getSubLevelOrigin(subLevel).value_or(PixelPosition{}), pos), modTime);
