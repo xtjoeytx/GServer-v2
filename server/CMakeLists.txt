@@ -354,6 +354,9 @@ if(APPLE)
 	set_property(
 		TARGET ${TARGET_NAME} APPEND_STRING PROPERTY COMPILE_FLAGS "-fobjc-arc"
 	)
+
+	# FSEvents, used by the file watcher.
+	target_link_libraries(${TARGET_NAME} PUBLIC "-framework CoreServices")
 endif()
 
 # ----------------------------

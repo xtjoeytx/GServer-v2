@@ -38,6 +38,9 @@ using namespace preagonal;
 	#ifndef SIGBREAK
 		#define SIGBREAK SIGQUIT
 	#endif
+	#ifdef __APPLE__
+		#include <mach-o/dyld.h>
+	#endif
 #endif
 
 // Function pointer for signal handling.
@@ -79,12 +82,18 @@ static CString getBasePath()
 #elif __APPLE__
 	char path[1024];
 	uint32_t size = sizeof(path);
-	int result = _NSGetExecutablePath(&path[0], &size);
-	if (result == -1)
-		printf("Error getting executable path\n");
+	if (_NSGetExecutablePath(&path[0], &size) == 0)
+	{
+		// Resolve symlinks and strip off the executable name.
+		std::error_code ec;
+		auto executable = std::filesystem::canonical(path, ec);
+		if (ec) executable = path;
 
-	std::string_view path_view{ path, size };
-	homePath = path_view;
+		const std::string directory = executable.parent_path().string();
+		homePath = std::string_view{ directory };
+	}
+	else
+		printf("Error getting executable path\n");
 #else
 	// Get the path to the program.
 	char path[1024];
