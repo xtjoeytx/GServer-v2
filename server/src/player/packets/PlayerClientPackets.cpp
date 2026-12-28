@@ -1322,8 +1322,7 @@ HandlePacketResult PlayerClient::msgPLI_TRIGGERACTION(CString& pPacket)
 				auto level = getLevel();
 				if (level == nullptr) return HandlePacketResult::Handled;
 
-				auto start = actionData.find(',');
-				if (start == std::string::npos)
+				if (auto start = actionData.find(','); start == std::string::npos)
 					(void)level->reload(getMapPosition());
 				else
 				{
@@ -1337,8 +1336,8 @@ HandlePacketResult PlayerClient::msgPLI_TRIGGERACTION(CString& pPacket)
 							(void)targetLevel->reload(levelName);
 					}
 				}
+				return HandlePacketResult::Handled;
 			}
-			return HandlePacketResult::Handled;
 		}
 	}
 
