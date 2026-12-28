@@ -64,7 +64,7 @@ COPY --chown=1001:1001 ./ ./
 ARG VER_EXTRA
 RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
     --mount=type=cache,target=/var/cache/vcpkg/downloads \
-    ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
+    ARCH=`echo $TARGETARCH | sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
     && chmod 777 -R /tmp/gserver \
     && cd /tmp/gserver \
     && cmake -GNinja -S/tmp/gserver -B/tmp/gserver/build --preset "Linux Release" -DMUSL=ON -DCMAKE_BUILD_TYPE:STRING=Release -DVCPKG_TARGET_TRIPLET:STRING=${ARCH}-linux-musl -DVER_EXTRA=${VER_EXTRA} -DWOLFSSL=ON -DUPNP=OFF -DCMAKE_CXX_FLAGS_RELEASE="-O3 -ffast-math" \
