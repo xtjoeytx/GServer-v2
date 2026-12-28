@@ -54,6 +54,7 @@ function(set_default_compiler_options target ISTESTTARGET)
 	# GCC static compile.
 	if(STATIC AND CMAKE_CXX_COMPILER_ID MATCHES "GNU")
 		target_compile_options(${target} PUBLIC -static-libstdc++)
+		target_link_options(${target} PUBLIC -static-libstdc++)
 	endif()
 
 	# MinGW ignore various warnings.
@@ -78,7 +79,7 @@ function(set_default_compiler_options target ISTESTTARGET)
 
 	# MinGW definitions.
 	if(MINGW)
-		target_compile_definitions(${target} PUBLIC -D__STDC_FORMAT_MACROS -D_DEFAULT_SOURCE=1)
+		target_compile_definitions(${target} PUBLIC __STDC_FORMAT_MACROS _DEFAULT_SOURCE=1)
 	endif()
 
 	# Test definitions.
