@@ -1025,7 +1025,7 @@ HandlePacketResult PlayerClient::msgPLI_ADJACENTLEVEL(CString& pPacket)
 	{
 		if (const auto gmapSubLevel = currentLevel->getSubLevelByName(levelName); gmapSubLevel != nullptr)
 		{
-			if (const auto gmapStaticData = subLevel->staticData.lock(); gmapStaticData != nullptr)
+			if (const auto gmapStaticData = gmapSubLevel->staticData.lock(); gmapStaticData != nullptr)
 			{
 				staticData = gmapStaticData;
 				subLevel = gmapSubLevel;
