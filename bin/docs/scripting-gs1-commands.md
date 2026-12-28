@@ -3227,7 +3227,7 @@ There are also special actions processed by the NPC-Server.
 | Action     | Description                                                                                                                                                                 |
 |------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | serverside | The first `params` is the name of a weapon.  The serverside script of that weapon will get an `actionserverside` event.                                                     |
-| servernpc  | The frist `params` is the name of a database NPC.  That NPC will get an `actionserverside` event.                                                                           |
+| servernpc  | The first `params` is the name of a database NPC.  That NPC will get an `actionserverside` event.                                                                           |
 | server...  | Any other action that starts with `server` will get processed by all the Control-NPCs.  Sending a `serverstuff` event will trigger `actionserverstuff` on the Control-NPCs. |
 | clientside | When sent from the NPC-Server to a player, it will trigger on their clientside weapon scripts.  They will receive an `actionclientside` event.                              |
 
