@@ -31,10 +31,10 @@ RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
 	--mount=type=cache,target=/var/cache/vcpkg/downloads \
 	ARCH=`echo $TARGETARCH | sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
 	&& { $VCPKG_ROOT/vcpkg install --triplet "${ARCH}-linux" || { \
-		status=$? \
+		status=$?; \
 		cat "/tmp/gserver/vcpkg/buildtrees/gs2compiler/dotnet-publish-${ARCH}-linux-out.log" \
-			"/tmp/gserver/vcpkg/buildtrees/gs2compiler/dotnet-publish-${ARCH}-linux-err.log" \
-		exit "$status" \
+			"/tmp/gserver/vcpkg/buildtrees/gs2compiler/dotnet-publish-${ARCH}-linux-err.log"; \
+		exit "$status"; \
 	}; }
 
 # 4. Copy over source code and build GServer
