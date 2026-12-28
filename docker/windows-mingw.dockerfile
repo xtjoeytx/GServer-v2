@@ -26,10 +26,6 @@ RUN wget https://packages.microsoft.com/config/debian/13/packages-microsoft-prod
 	&& rm ./powershell_7.5.2-1.deb_amd64.deb \
 	&& apt update \
 	&& apt install -y powershell libssl-dev libzstd-dev cmake git ninja-build openjdk-21-jre \
-	&& wget https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz \
-	&& tar -xf zig-x86_64-linux-0.17.1.tar.xz \
-	&& sudo mv zig-x86_64-linux-0.17.1 /usr/local/zig \
-	&& export PATH="/usr/local/zig:$PATH" \
 	&& ln -s /usr/x86_64-w64-mingw32ucrt/include/wincrypt.h /usr/x86_64-w64-mingw32ucrt/include/Wincrypt.h \
 	&& ln -s /usr/x86_64-w64-mingw32ucrt/include/windows.h /usr/x86_64-w64-mingw32ucrt/include/Windows.h \
 	&& git clone https://github.com/microsoft/vcpkg $VCPKG_ROOT \
