@@ -42,7 +42,7 @@ endif()
 vcpkg_from_git(
     OUT_SOURCE_PATH SOURCE_PATH
     URL https://github.com/Preagonal/Preagonal.Scripting.GS2Compiler.git
-    REF 3568f38b8580c07a4b486daf9d084a12a5df0996
+    REF 8eb8e8fb358811d289ebbc5a0cb569e547290256
     HEAD_REF dev
 )
 
