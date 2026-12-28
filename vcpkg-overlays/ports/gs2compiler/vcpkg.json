@@ -1,7 +1,7 @@
 {
   "name": "gs2compiler",
-  "version": "1.0.3",
-  "port-version": 7,
+  "version": "1.0.6",
+  "port-version": 9,
   "description": "NativeAOT GS2 compiler library",
   "dependencies": [
     {
