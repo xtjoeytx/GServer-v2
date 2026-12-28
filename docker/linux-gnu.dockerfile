@@ -1,5 +1,5 @@
+# GServer Build Environment
 FROM amigadev/crosstools:x86_64-linux AS build-env
-ARG VER_EXTRA
 ARG TARGETARCH
 
 # - ROOT -
@@ -31,6 +31,7 @@ RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
 
 # 4. Copy over source code and build GServer
 COPY --chown=1001:1001 ./ ./
+ARG VER_EXTRA
 RUN --mount=type=cache,target=/var/cache/vcpkg/archives \
     --mount=type=cache,target=/var/cache/vcpkg/downloads \
     ARCH=`echo $TARGETARCH| sed "s/amd64/x64/g" | sed "s/aarch64/arm64/g"` \
