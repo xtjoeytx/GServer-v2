@@ -106,10 +106,10 @@ function(set_default_compiler_options target ISTESTTARGET)
 	# Platform defines.
 	if(WIN32)
 		target_compile_definitions(${target} PUBLIC PLATFORM_WINDOWS)
+	elseif(APPLE)	# Must come before UNIX, which is also true on macOS.
+		target_compile_definitions(${target} PUBLIC PLATFORM_APPLE)
 	elseif(UNIX)
 		target_compile_definitions(${target} PUBLIC PLATFORM_UNIX)
-	elseif(APPLE)
-		target_compile_definitions(${target} PUBLIC PLATFORM_APPLE)
 	endif()
 
 endfunction()
@@ -172,7 +172,7 @@ function(add_test_og target target_path)
 
 	target_link_libraries(${target} PRIVATE ${APP_LIBRARY_NAME_TESTREF} Catch2::Catch2WithMain)
 
-	if(NOT MSVC)
+	if(NOT MSVC AND NOT APPLE)	# macOS doesn't support static executables.
 		target_link_options(${target} PRIVATE -static -fstack-protector)
 	endif()
 
