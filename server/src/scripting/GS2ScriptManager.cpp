@@ -1,12 +1,14 @@
 #include <cstdint>
 #include <future>
 #include <queue>
+#include <regex>
 #include <string>
 #include <utility>
 
 #include <compiler/GS2Context.h>
 
 #include <scripting/GS2ScriptManager.h>
+#include <utilities/StringUtils.h>
 
 ///////////////////////////////////////////////////////////////////////////////
 namespace preagonal
@@ -36,10 +38,15 @@ std::future<CompilerResponse> GS2ScriptManager::queueCompileJob(const std::strin
 {
 	std::promise<CompilerResponse> promise;
 
+	// Check for GS1.
+	constexpr auto gs2Search = R"((public\s+function|function\s+on))"sv;
+	const std::regex gs2Regex(gs2Search.data(), gs2Search.length(), std::regex_constants::icase);
+	bool isGS1 = !script.contains("function"sv);
+	isGS1 = isGS1 || !std::regex_search(script, gs2Regex);
+
 	if constexpr (THREADPOOL_WORKERS == 0)
 	{
-		auto response = _context.compile(script);
-
+		auto response = !isGS1 ? _context.compile(script) : _context.compileGS1(script);
 		if (finishedCb)
 			finishedCb(response);
 
@@ -48,27 +55,27 @@ std::future<CompilerResponse> GS2ScriptManager::queueCompileJob(const std::strin
 	}
 
 	// Worker job
-	auto threadFunction = [&promise, script, finishedCb, this](CompiledWithCallbackThreadJob::thread_context& context, CompiledWithCallbackThreadJob::promise_type& badPromise)
+	auto threadFunction = [&promise, isGS1, script, finishedCb, this](CompiledWithCallbackThreadJob::thread_context& context, CompiledWithCallbackThreadJob::promise_type& badPromise)
 	{
 		// Compile code
-		auto result = context.gs2context.compile(script);
+		auto response = !isGS1 ? _context.compile(script) : _context.compileGS1(script);
 
 		// Call the user-defined callback after we insert the bytecode into the cache
-		auto completedFunc = [&promise, &finishedCb](CompilerResponse& response)
+		auto completedFunc = [&promise, &finishedCb](CompilerResponse& completedResponse)
 		{
-			finishedCb(response);
-			promise.set_value(std::move(response));
+			finishedCb(completedResponse);
+			promise.set_value(std::move(completedResponse));
 		};
 
 		// Create a tuple with the callback, and arguments
-		auto fnData = std::make_pair(std::move(completedFunc), std::move(result));
+		auto fnData = std::make_pair(std::move(completedFunc), std::move(response));
 
 		std::scoped_lock lock(m_cbQueueLock);
 		m_cbQueue.emplace(std::move(fnData));
 	};
 
 	// Don't use the future returned by the compiler because it is bad and horrible.
-	m_compilerThreadPool.queue(CompiledWithCallbackThreadJob{ std::move(threadFunction) });
+	m_compilerThreadPool.queue(CompiledWithCallbackThreadJob{std::move(threadFunction)});
 	return promise.get_future();
 }
 
