@@ -1080,7 +1080,8 @@ HandlePacketResult PlayerClient::msgPLI_HITOBJECTS(CString& pPacket)
 	{
 		if (const auto level = getLevel(); level != nullptr)
 		{
-			auto hitNPCs = level->findIntersectingNPCsForCollision({static_cast<int16_t>(loc[0] * 16), static_cast<int16_t>(loc[1] * 16)});
+			const PixelPosition globalPos{toPixelPosition(getSubLevelOrigin(), LocalTilePosition{loc[0], loc[1]})};
+			auto hitNPCs = level->findIntersectingNPCsForCollision(globalPos);
 			for (const auto& npcId : hitNPCs)
 			{
 				if (auto npc = m_server->getNPC(npcId); npc != nullptr && npc->isCharacter() && npc->visFlags != PROPID(NPCVisFlags::HIDDEN))
