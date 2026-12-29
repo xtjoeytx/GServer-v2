@@ -685,6 +685,21 @@ void fn_addguildmember(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& 
 		guildManager->addPlayerToGuild(guild, account, nick);
 }
 
+// Writes a string list, only quoting the entries that need it.
+// string::tokenize also splits on spaces and skips empty entries, so those have to be quoted too.
+static std::string serializeStringList(const std::vector<std::string>& list)
+{
+	std::string result;
+	for (size_t i = 0; i < list.size(); ++i)
+	{
+		if (i != 0)
+			result += ',';
+		const bool forceQuoted = list[i].empty() || list[i].contains(' ');
+		result += string::toCSV(std::views::single(std::string_view{list[i]}), forceQuoted);
+	}
+	return result;
+}
+
 // addstring list,text;
 // Adds a string to a string list.
 void fn_addstring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& arguments)
@@ -1154,7 +1169,7 @@ void fn_deletestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& ar
 		list.erase(it);
 
 		// Write it back.
-		value.value().get() = string::toCSV(list, true);
+		value.value().get() = serializeStringList(list);
 	}
 }
 
@@ -1599,7 +1614,7 @@ void fn_insertstring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& ar
 		}
 
 		// Write it back.
-		value.value().get() = string::toCSV(list, true);
+		value.value().get() = serializeStringList(list);
 	}
 }
 
@@ -2036,7 +2051,7 @@ void fn_removestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& ar
 		const auto text = GS1Visitor::getScriptValueAsCopy<std::string>(*arguments[1]).value_or("");
 		std::erase(list, text);
 
-		value.value().get() = string::toCSV(list, true);
+		value.value().get() = serializeStringList(list);
 	}
 }
 
@@ -2081,7 +2096,7 @@ void fn_replacestring(GS1Visitor* visitor, const std::vector<GS1ScriptValue*>& a
 		else
 			list.at(index) = text;
 
-		value.value().get() = string::toCSV(list, true);
+		value.value().get() = serializeStringList(list);
 	}
 }
 

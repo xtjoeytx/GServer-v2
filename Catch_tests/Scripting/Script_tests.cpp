@@ -10,6 +10,7 @@
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <CSocket.h>
@@ -167,6 +168,21 @@ TEST_CASE_METHOD(ServerFixture, "Saving a weapon does not reload it through the 
 	}
 
 	auto& fileSystem = server->getFileSystemServer();
+
+	// File events can arrive late (macOS batches them), so keep updating until we see the change or run out of time.
+	auto updateUntil = [&fileSystem](const std::chrono::milliseconds timeout, auto&& done)
+	{
+		const auto end = std::chrono::steady_clock::now() + timeout;
+		do
+		{
+			fileSystem.update();
+			if (done()) return;
+			std::this_thread::sleep_for(std::chrono::milliseconds{10});
+		}
+		while (std::chrono::steady_clock::now() < end);
+	};
+	auto reloaded = [this](const auto& original) { return server->getWeapon(original->name) != original; };
+
 	fileSystem.addFoldersConfigEntry(fs::FileCategory::WEAPON, directory / "*.txt");
 	fileSystem.bind(directory);
 	auto weapon = Weapon::loadWeapon(fileName);
@@ -175,7 +191,7 @@ TEST_CASE_METHOD(ServerFixture, "Saving a weapon does not reload it through the 
 
 	const std::string invalidSource = "//#CLIENTSIDE\nfunction onCreated() { echo(\"invalid\")s; }";
 	REQUIRE(weapon->updateWeapon("test.png", invalidSource).saveWeapon());
-	fileSystem.update();
+	updateUntil(std::chrono::milliseconds{500}, [&] { return reloaded(weapon); });
 	CHECK(server->getWeapon(weapon->name) == weapon);
 
 	const auto savedTime = std::filesystem::last_write_time(fileName);
@@ -184,7 +200,7 @@ TEST_CASE_METHOD(ServerFixture, "Saving a weapon does not reload it through the 
 		file << "GRAWP001\nREALNAME SaveWatchTest\nIMAGE test.png\nSCRIPT\n//#CLIENTSIDE\nfunction onCreated() { echo(\"external\")s; }\nSCRIPTEND\n";
 	}
 	std::filesystem::last_write_time(fileName, savedTime + std::chrono::seconds(1));
-	fileSystem.update();
+	updateUntil(std::chrono::seconds{5}, [&] { return reloaded(weapon); });
 	CHECK(server->getWeapon(weapon->name) != weapon);
 	CHECK(server->getWeapon(weapon->name)->getScript().getOriginalSource().find("external") != std::string::npos);
 

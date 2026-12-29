@@ -14,7 +14,9 @@
 #include <variant>
 #include <vector>
 
+#include <BabyDI.h>
 #include <CString.h>
+#include <Server.h>
 
 #include <scripting/ScriptContainers.h>
 #include <scripting/ScriptTypes.h>
@@ -211,6 +213,12 @@ TEST_CASE("GameVariableStore temporary clearing and getOrAdd", "[Scripting][Scri
 
 TEST_CASE("ScriptEventQueue queue visibility and duplicate detection", "[Scripting][ScriptContainers][ScriptEventQueue]")
 {
+	// Events are only queued while there is an NPC-Server to run them.
+	BabyDI_RELEASE(Server);
+	auto* server = BabyDI_PROVIDE(Server, new Server("test"));
+	server->getSettings().set("serverside", true);
+	server->loadNPCServer();
+
 	ScriptEventQueue queue;
 	auto initiator = source::FromNPC(123);
 	queue.queue().push_back(ScriptEvent{.type = ScriptEventType::TIMEOUT, .initiator = initiator, .args = {}});
