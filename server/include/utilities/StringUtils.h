@@ -605,7 +605,7 @@ auto wrapQuotes(StringViewIshVariant auto const& str)
 	std::basic_string<Elem, Traits> ret{};
 	ret.reserve(str.size() * 1.5);
 
-	if (str.find(',') != StringViewType::npos)
+	if (str.find(',') != StringViewType::npos || str.find(' ') != std::string_view::npos)
 		return std::format("\"{}\"", string::replace(str, "\"", "\"\""));
 
 	return str;

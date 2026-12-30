@@ -511,6 +511,9 @@ TEST_CASE_METHOD(ServerFixture, "ScriptEngineGS1 executes basic expressions", "[
 				addstring this.test7,One;
 				insertstring this.test7,3,Two;
 				insertstring this.test8,3,Two;
+
+				addstring this.test9,One;
+				insertstring this.test9,1,Hello world!;
 			}
 		)";
 		auto result = engine->compileScript(ScriptCompilationTarget::SERVER, "test_script", script);
@@ -526,6 +529,7 @@ TEST_CASE_METHOD(ServerFixture, "ScriptEngineGS1 executes basic expressions", "[
 		CHECK(store->getValue<std::string>("test6").value_or(std::string{}) == "One,\"One,One\",Two,Four,One");
 		CHECK(store->getValue<std::string>("test7").value_or(std::string{}) == "One,Two");
 		CHECK(store->getValue<std::string>("test8").value_or(std::string{}) == "Two");
+		CHECK(store->getValue<std::string>("test9").value_or(std::string{}) == "One,\"Hello world!\"");
 	}
 
 	SECTION("raw strings")

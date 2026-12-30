@@ -21,7 +21,7 @@ A blank option is an empty string.
 | lister          | getglobalitems    | ???                                                             |
 | lister          | getlockcomputer   | returns the lock computer status for the player                 |
 | lister          | getsmsoptions     | ???                                                             |
-| lister          | playtimes         | ???                                                             |
+| lister          | playtimes         | returns how long a trial account has left                       |
 | lister          | simplelist        | returns a simplified version of the server list                 |
 | lister          | subscriptions     | returns a list of subscriptions for the player                  |
 | packageinfo     | (str packagename) | returns information about a package file                        |
@@ -99,8 +99,8 @@ An empty params is an empty string.
 | lister      | giftinvitation             | { str name, str email, int itemid, str language } | sends a gift invitation to the given name, email, and item ID, with the given language   |
 | lister      | opensuperrewards           | 1                                                 | Ads                                                                                      |
 | lister      | options                    | {...}                                             | sets the options for the lister service                                                  |
-| lister      | setcommunityname           | { str communityname }                             | sets the community name for the player                                                   |
-| lister      | setlockcomputer            | 0 or 1                                            | sets the lock computer status for the player                                             |
+| lister      | setcommunityname           | { str communityname }                             | sets the community name for the player, receives: changedcommunityname,success,message   |
+| lister      | setlockcomputer            | 0 or 1                                            | sets the lock computer status for the player, result: lockcomputer,boolSuccess           |
 | lister      | setprofile                 | { str accountname }                               | sets the profile of the given account                                                    | 
 | lister      | skillsgetfriendssortedjson | { str accountname }                               | ???                                                                                      |
 | lister      | staffactivity              | { str accountname }                               | gets the staff activity of a player's account                                            |
