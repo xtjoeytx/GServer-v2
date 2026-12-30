@@ -70,7 +70,7 @@ public:
 
 	void sendLoginPacketForPlayer(const std::shared_ptr<Player>& player, const CString& password, const CString& identity);
 
-	const std::map<std::string, int>& getServerList() { return m_serverListCount; }
+	const std::map<std::string, int>& getServers() { return m_serverListCount; }
 	[[nodiscard]] const std::string& getLocalIP() const { return m_serverLocalIp; }
 	[[nodiscard]] const std::string& getServerIP() const { return m_serverRemoteIp; }
 

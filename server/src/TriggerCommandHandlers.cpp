@@ -62,7 +62,7 @@ void Server::createTriggerCommands(TriggerDispatcher::Builder builder)
 	builder.registerCommand("gr.serverlist", [&](Player* player, std::vector<std::string>& triggerData)
 	{
 		auto& listServer = getServerList();
-		const auto& serverList = listServer.getServerList();
+		const auto& serverList = listServer.getServers();
 
 		CString actionData("clientside,-Serverlist_v4,updateservers,");
 		for (const auto& [serverName, serverID] : serverList)

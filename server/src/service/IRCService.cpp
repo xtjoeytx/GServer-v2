@@ -54,15 +54,18 @@ void IRCService::processResponse(const ScriptObject& source, const std::string_v
 		// These responses need to be stripped down before being mirrored to the player.
 		if (option == "login"sv || option == "addchanneluser"sv || option == "deletechanneluser"sv)
 		{
-			if (option == "login"sv)
+			if (option == "login"sv && split.size() > 1)
 			{
+				const std::string_view nickname{split[0]};
+				server->getServiceManager().sendResponseToSource(source, string::joinTwo(string::toCSVFromPack(caller, type, option), nickname));
+
 				// The splits are a list of channel name/nickname pairs.
-				for (const auto& channelPair : split)
+				for (const auto& channelPair : split | std::views::drop(1))
 				{
 					std::string_view channelPairView{channelPair};
 					const auto channel = string::extractCSVToken(channelPairView);
-					const auto nickname = string::extractCSVToken(channelPairView);
-					player->addExternalPlayer(channel, std::format("irc:{}", channel), nickname, std::nullopt, std::nullopt, std::nullopt, PlayerListCategory::CHANNELCLOSED);
+					const auto channelNickname = string::extractCSVToken(channelPairView);
+					player->addExternalPlayer(channel, std::format("irc:{}", channel), channelNickname, std::nullopt, std::nullopt, std::nullopt, PlayerListCategory::CHANNELCLOSED);
 				}
 			}
 			else if (option == "addchanneluser"sv && split.size() > 4)

@@ -185,7 +185,7 @@ public:
 			else if constexpr (std::same_as<value_type, double>)
 				result.value().emplace_back(string::toDouble(item));
 			else if constexpr (std::same_as<value_type, bool>)
-				result.value().emplace_back(string::equalsi(item, "true"sv) ? true : false);
+				result.value().emplace_back(item == "1" || string::equalsi(item, "true"sv));
 			else if constexpr (string::StringViewIshVariant<value_type>)
 				result.value().emplace_back(item);
 			else
@@ -209,9 +209,9 @@ public:
 		if constexpr (std::same_as<T, bool>)
 		{
 			const std::string_view str = value.value();
-			if (string::equalsi(str, "true"sv))
+			if (str == "1" || string::equalsi(str, "true"sv))
 				return true;
-			if (string::equalsi(str, "false"sv))
+			if (str == "0" || string::equalsi(str, "false"sv))
 				return false;
 			return std::nullopt;
 		}

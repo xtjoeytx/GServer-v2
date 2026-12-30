@@ -1,5 +1,5 @@
 # ServerHQ password for the server.
-hq_password = 
+hq_password =
 
 # Current level the server is set to.
 # If you specify a level that is higher than the server's allowed level,

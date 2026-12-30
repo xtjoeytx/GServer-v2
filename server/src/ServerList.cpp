@@ -519,6 +519,7 @@ void ServerList::requestText(const ScriptObject& source, const std::string_view 
 		player = static_cast<PlayerID>(source.first);
 
 	sendPacket(CString() >> (char)SVO_REQUESTTEXTV2 >> (short)player << string::toCSVFromPack(caller, type, option));
+	DEBUGPRINT("[HUB] OUT RequestTextV2 [{}]: {}", player, string::toCSVFromPack(caller, type, option));
 }
 
 void ServerList::sendText(const ScriptObject& source, const std::string_view caller, const std::string_view type, const std::string_view option, const std::string_view params)
@@ -528,11 +529,13 @@ void ServerList::sendText(const ScriptObject& source, const std::string_view cal
 		player = static_cast<PlayerID>(source.first);
 
 	sendPacket(CString() >> (char)SVO_SENDTEXTV2 >> (short)player << string::joinTwo(string::toCSVFromPack(caller, type, option), params));
+	DEBUGPRINT("[HUB] OUT SendTextV2 [{}]: {}", player, string::joinTwo(string::toCSVFromPack(caller, type, option), params));
 }
 
 void ServerList::sendTextLegacy(const std::string_view caller, const std::string_view type, const std::string_view option, const std::string_view params)
 {
 	sendPacket(CString() >> (char)SVO_SENDTEXTV1 << string::joinTwo(string::toCSVFromPack(caller, type, option), params));
+	DEBUGPRINT("[HUB] OUT SendTextV1: {}", string::joinTwo(string::toCSVFromPack(caller, type, option), params));
 }
 
 void ServerList::sendLoginPacketForPlayer(const std::shared_ptr<Player>& player, const CString& password, const CString& identity)
@@ -972,6 +975,7 @@ void ServerList::msgSVI_SERVERINFO(CString& pPacket)
 void ServerList::msgSVI_REQUESTTEXT(CString& pPacket)
 {
 	// Deprecated
+	DEBUGPRINT("[HUB] IN RequestTextV1: -> ReceiveText");
 	return msgSVI_RECEIVETEXT(pPacket);
 }
 
@@ -981,6 +985,8 @@ void ServerList::msgSVI_SENDTEXT(CString& pPacket)
 
 	std::string_view messageView{pPacket.toStringView()};
 	messageView.remove_prefix(1); // Remove the packet id.
+
+	DEBUGPRINT("[HUB] IN SendTextV1: {}", messageView);
 
 	// Get the caller, type, and option, leaving the params in the messageView.
 	const auto caller = string::extractCSVToken(messageView);
@@ -1065,6 +1071,8 @@ void ServerList::msgSVI_RECEIVETEXT(CString& pPacket)
 	const auto message = pPacket.readString("").toString();
 	if (playerId == 0 || message.empty())
 		return;
+
+	DEBUGPRINT("[HUB] IN ReceiveText [{}]: {}", playerId, message);
 
 	// Get the caller, type, and option, leaving the params in the messageView.
 	const ScriptObject source = source::FromPlayer(playerId);
