@@ -10,6 +10,7 @@
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <CSocket.h>
@@ -175,6 +176,8 @@ TEST_CASE_METHOD(ServerFixture, "Saving a weapon does not reload it through the 
 
 	const std::string invalidSource = "//#CLIENTSIDE\nfunction onCreated() { echo(\"invalid\")s; }";
 	REQUIRE(weapon->updateWeapon("test.png", invalidSource).saveWeapon());
+	// macOS takes a moment to deliver file events, so give them time to arrive before each update.
+	std::this_thread::sleep_for(std::chrono::milliseconds{50});
 	fileSystem.update();
 	CHECK(server->getWeapon(weapon->name) == weapon);
 
@@ -184,6 +187,7 @@ TEST_CASE_METHOD(ServerFixture, "Saving a weapon does not reload it through the 
 		file << "GRAWP001\nREALNAME SaveWatchTest\nIMAGE test.png\nSCRIPT\n//#CLIENTSIDE\nfunction onCreated() { echo(\"external\")s; }\nSCRIPTEND\n";
 	}
 	std::filesystem::last_write_time(fileName, savedTime + std::chrono::seconds(1));
+	std::this_thread::sleep_for(std::chrono::milliseconds{50});
 	fileSystem.update();
 	CHECK(server->getWeapon(weapon->name) != weapon);
 	CHECK(server->getWeapon(weapon->name)->getScript().getOriginalSource().find("external") != std::string::npos);

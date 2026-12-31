@@ -54,6 +54,15 @@ if(NOT EXISTS "${DOTNET_PROJECT}")
     message(FATAL_ERROR "Project not found: ${DOTNET_PROJECT}")
 endif()
 
+# AotAnywhere links with zig, which ignores Apple's -exported_symbols_list and
+# leaks ___dso_handle from the dylib, so anything linking against it fails.
+# A macOS host doesn't need it: let the .NET SDK use Apple's linker instead.
+if(VCPKG_TARGET_IS_OSX AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+    file(READ "${DOTNET_PROJECT}" _csproj)
+    string(REGEX REPLACE "<Sdk Name=\"StuDev\\.AotAnywhere\"[^>]*/>" "" _csproj "${_csproj}")
+    file(WRITE "${DOTNET_PROJECT}" "${_csproj}")
+endif()
+
 # The default AssemblyName is the project filename. If the .csproj overrides
 # AssemblyName, set GS2COMPILER_NATIVE_NAME to that value here or in the triplet.
 if(NOT GS2COMPILER_NATIVE_NAME)
