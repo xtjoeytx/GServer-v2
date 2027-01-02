@@ -25,3 +25,4 @@ out/
 packages/
 vcpkg_installed/
 CMakeSettings.json
+/docker-*.sh

@@ -31,7 +31,7 @@ namespace preagonal::fs::watch
 ///////////////////////////////////////////////////////////////////////////////
 
 // How long FSEvents may hold on to events so it can group them together, in seconds.
-static constexpr CFTimeInterval EventLatency = 0.1;
+static constexpr CFTimeInterval EventLatency = 0.01;
 
 struct FileState
 {
